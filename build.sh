@@ -24,7 +24,8 @@ FILE=$(echo "$NAME" | tr 'A-Z' 'a-z')
 JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 build() {
-	cmake --build "$1" -j"$JOBS" || { echo "сборка не прошла — ещё раз (загрузки рвутся)" >&2; cmake --build "$1" -j"$JOBS"; }
+	local extra=${2:-}
+	cmake --build "$1" -j"$JOBS" $extra || { echo "сборка не прошла — ещё раз (загрузки рвутся)" >&2; cmake --build "$1" -j"$JOBS" $extra; }
 }
 
 gcc_flag() {
@@ -120,7 +121,8 @@ ios() {
 	unset PKG_CONFIG_PATH
 	cmake -S port -B "$dir" "-DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/ios.cmake" \
 		"-DMEDECOMP_VERSION=$LABEL" > /dev/null
-	build "$dir"
+	# -k: после первой ошибки make компонует остальные файлы — в CI (30 минут на круг) видны все ошибки сразу
+	build "$dir" -- -k
 	[ -f "$dir/medecomp" ] || { echo "нет $dir/medecomp — сборка под iOS не прошла" >&2; exit 1; }
 	rm -f "$OUT"/*-ios-arm64*.ipa
 	python3 -I tools/ios_dist.py --build "$dir" --version "$LABEL" --out "$OUT/$FILE-ios-arm64$SUFFIX-unsigned.ipa"
