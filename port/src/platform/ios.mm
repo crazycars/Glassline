@@ -461,15 +461,15 @@ bool takeRestartRequest() { return s_restart.exchange(false); }
 }  // namespace platform
 }  // namespace port
 
-// Настоящая точка входа. SDL2 для iOS запускает игру через SDL_UIKit_RunApp:
-// main() из main.cpp макросом SDL_main.h превращается в SDL_main (обёрнутый цикл сеансов).
+// Настоящая точка входа. SDL2 для iOS запускает игру через SDL_UIKitRunApp:
+// main() из main.cpp макросом SDL_main.h становится SDL_main (обёрнутый циклом сеансов).
 // Объявляем вручную и не включаем SDL.h, чтобы этот main макросом не заменялся.
 extern "C" int SDL_main(int argc, char** argv);
-extern "C" int SDL_UIKit_RunApp(int argc, char* argv[], int (*mainFunction)(int, char**));
+extern "C" int SDL_UIKitRunApp(int argc, char* argv[], int (*mainFunction)(int, char**));
 
 int main(int argc, char** argv) {
     @autoreleasepool {
-        return SDL_UIKit_RunApp(argc, argv, SDL_main);
+        return SDL_UIKitRunApp(argc, argv, SDL_main);
     }
 }
 

@@ -84,9 +84,11 @@ endif()
 set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS -O2)
 if(MEDECOMP_IOS)
     # После общего -O2: свойство COMPILE_OPTIONS одно, ARC обязателен —
-    # ObjC-указатели живут в C++-контейнерах (vector<Entry> и т.п.)
+    # ObjC-указатели живут в C++-контейнерах (vector<Entry> и т.п.).
+    # MEDECOMP_IOS_REAL_OBJC: файл работает с настоящими framework'ами, prelude.h не подставляет
+    # ему переименования эмулированных CF/ObjC-символов (apple_rename.h)
     set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ios.mm
-        PROPERTIES COMPILE_OPTIONS "-O2;-fobjc-arc")
+        PROPERTIES COMPILE_OPTIONS "-O2;-fobjc-arc" COMPILE_DEFINITIONS MEDECOMP_IOS_REAL_OBJC=1)
 endif()
 set_target_properties(medecomp_game PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 target_include_directories(medecomp_game PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${ROOT}/include)
@@ -109,7 +111,17 @@ foreach(f ${ARCH_FLAGS} ${EXTRA_LINK_FLAGS} ${MEDECOMP_LINK_FLAGS})
     list(APPEND STUB_FLAGS --flag=${f})
 endforeach()
 set(STUB_SYSTEM_FLAGS --flag=-lm --flag=-lpthread)
-if(ANDROID)
+if(MEDECOMP_IOS)
+    # Проба port_stubs.py компонует отдельный clang++: -arch/-isysroot/мин. версия, которые CMake
+    # сам подставляет для medecomp, в него не попадают — без них ld откажется от arm64-iOS-объектов
+    if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
+        set(_iosmin -mios-simulator-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
+    else()
+        set(_iosmin -miphoneos-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET})
+    endif()
+    set(STUB_SYSTEM_FLAGS --flag=-arch --flag=${CMAKE_OSX_ARCHITECTURES} --flag=-isysroot --flag=${CMAKE_OSX_SYSROOT}
+        --flag=${_iosmin} --flag=-lm --flag=-lpthread)
+elseif(ANDROID)
     set(STUB_SYSTEM_FLAGS --flag=--target=${CMAKE_CXX_COMPILER_TARGET} --flag=-static-libstdc++ --flag=-shared
         --flag=-Wl,--no-undefined --flag=-lm --flag=-llog --flag=-landroid --flag=-lOpenSLES)
 elseif(EMSCRIPTEN)

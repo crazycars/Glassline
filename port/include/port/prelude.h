@@ -43,6 +43,14 @@ inline float medecomp_hor_fov(float vfov, float width, float height) {
 #if defined(MEDECOMP_PORT) && !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
 #define MEDECOMP_SPLIT_STACKED 1
 #endif
+#if defined(MEDECOMP_IOS) && !defined(MEDECOMP_IOS_REAL_OBJC)
+// Переименование эмулированных CF/ObjC/AudioToolbox-символов (apple_rename.h) должно
+// действовать с первой строки каждого файла: часть game-файлов объявляет эти функции
+// локально (runtime/midp/String.cpp, PlayerIPhoneVideo.cpp) раньше sdk-заголовков, и их
+// обращения иначе связались бы с настоящими библиотеками iOS. ios.mm (MEDECOMP_IOS_REAL_OBJC)
+// пишет на настоящем ObjC и от переименований освобождён.
+#include "port/apple_rename.h"
+#endif
 #ifdef __cplusplus
 extern "C" float medecomp_render_scale(void);
 inline int medecomp_px(int units) { return (int)lroundf((float)units * medecomp_render_scale()); }
