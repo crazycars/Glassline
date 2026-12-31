@@ -191,9 +191,16 @@ lib_expat() {
 lib_fontconfig() {
 	fetch https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e
 	# test/ не собирается под SDK iOS (clang 16+ строже к старому C-коду), а нам нужны только
-	# библиотеки: SUBDIRS перебивается с командной строки make (уходит и в рекурсивные make),
-	# sed по Makefile не надёжен — test добавлен через automake-условие (am__append_1)
-	MAKEVARS='SUBDIRS=fontconfig fc-blanks fc-case fc-lang fc-glyphs src conf.d'
+	# библиотеки: SUBDIRS перебивается с командной строки make (уходит и в рекурсивные make).
+	# Список выводим из самого дерева исходников — угаданный вручную не совпал с 2.15.0
+	local subs
+	subs=$(cd "$SRC/fontconfig-2.15.0" && for d in */; do
+		d=${d%/}
+		[ -f "$d/Makefile.in" ] || continue
+		case "$d" in test | doc) continue ;; esac
+		printf '%s ' "$d"
+	done)
+	MAKEVARS="SUBDIRS=$subs"
 	autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
 	unset MAKEVARS
 	licenses "$SRC/fontconfig-2.15.0" fontconfig
