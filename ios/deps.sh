@@ -1,15 +1,25 @@
 #!/usr/bin/env bash
-# Зависимости порта под iOS/iPadOS: статические библиотеки arm64 в build/ios/sysroot.
+# Зависимости порта под iOS/iPadOS: статические библиотеки в build/ios/sysroot[-sim].
 # Запускается на macOS с Xcode (или его инструментами командной строки).
+# Использование: ios/deps.sh [iphoneos|iphonesimulator] [arm64|x86_64]
+#   iphoneos arm64          — устройства (по умолчанию)
+#   iphonesimulator x86_64  — симулятор на Intel-хосте (дыра для CI-смоука без устройства)
 # Версии библиотек — те же, что в android/deps.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 A=$ROOT/build/ios
+SDKNAME=${1:-iphoneos}
+ARCH=${2:-arm64}
 MIN=14.0
-SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+case "$SDKNAME/$ARCH" in
+iphoneos/arm64) P=$A/sysroot; MINFLAG="-miphoneos-version-min=$MIN"; OSTARGET=ios64-xcrun; FFARCH=arm64 ;;
+iphonesimulator/arm64) P=$A/sysroot-sim; MINFLAG="-mios-simulator-version-min=$MIN"; OSTARGET=iossimulator64-xcrun; FFARCH=arm64 ;;
+iphonesimulator/x86_64) P=$A/sysroot-sim; MINFLAG="-mios-simulator-version-min=$MIN"; OSTARGET=iossimulator-xcrun; FFARCH=x86_64 ;;
+*) echo "неизвестная пара SDK/архитектура: $SDKNAME/$ARCH" >&2; exit 1 ;;
+esac
+SDK=$(xcrun --sdk "$SDKNAME" --show-sdk-path)
 SRC=$A/src
-P=$A/sysroot
 JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
 mkdir -p "$SRC" "$P/lib/pkgconfig" "$A/deps-build" "$A/bin"
 
@@ -19,13 +29,13 @@ for tool in meson ninja pkg-config gperf cmake perl; do
 done
 
 # Флаги архитектуры и SDK — в переменных окружения (autotools/meson) и в cmake_lib (CMake)
-export CC="clang -arch arm64 -isysroot $SDK -miphoneos-version-min=$MIN"
-export CXX="clang++ -arch arm64 -isysroot $SDK -miphoneos-version-min=$MIN"
+export CC="clang -arch $ARCH -isysroot $SDK $MINFLAG"
+export CXX="clang++ -arch $ARCH -isysroot $SDK $MINFLAG"
 export AR=$(xcrun --find ar) RANLIB=$(xcrun --find ranlib) STRIP=$(xcrun --find strip) NM=$(xcrun --find nm)
 export CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC" CPPFLAGS="-I$P/include" LDFLAGS="-L$P/lib"
 export PKG_CONFIG_LIBDIR=$P/lib/pkgconfig:$P/share/pkgconfig
 unset PKG_CONFIG_PATH
-HOSTTRIPLE=aarch64-apple-darwin
+HOSTTRIPLE=$ARCH-apple-darwin
 
 fetch() {
 	local f=$SRC/${3:-$(basename "$1")}
@@ -53,10 +63,14 @@ autotools() {
 }
 
 cross_file() {
+	case "$ARCH" in
+	arm64) CPUFAM=aarch64 ;;
+	*) CPUFAM=$ARCH ;;
+	esac
 	cat > "$A/deps-build/meson-cross.ini" <<EOF
 [binaries]
-c = ['clang', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=$MIN']
-cpp = ['clang++', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=$MIN']
+c = ['clang', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
+cpp = ['clang++', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
 ar = '$AR'
 strip = '$STRIP'
 # Библиотеки статические — с их зависимостями (Libs.private): иначе программы-утилиты не компонуются
@@ -65,8 +79,8 @@ pkg-config = ['pkg-config', '--static']
 [built-in options]
 c_args = ['-fPIC', '-I$P/include']
 cpp_args = ['-fPIC', '-I$P/include']
-c_link_args = ['-L$P/lib', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=$MIN']
-cpp_link_args = ['-L$P/lib', '-arch', 'arm64', '-isysroot', '$SDK', '-miphoneos-version-min=$MIN']
+c_link_args = ['-L$P/lib', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
+cpp_link_args = ['-L$P/lib', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
 
 [properties]
 pkg_config_libdir = '$P/lib/pkgconfig'
@@ -74,8 +88,8 @@ sys_root = '$SDK'
 
 [host_machine]
 system = 'darwin'
-cpu_family = 'aarch64'
-cpu = 'arm64'
+cpu_family = '$CPUFAM'
+cpu = '$ARCH'
 endian = 'little'
 EOF
 }
@@ -95,7 +109,7 @@ cmake_lib() {
 	shift 2
 	local b=$A/deps-build/$name
 	rm -rf "$b" && mkdir -p "$b"
-	cmake -S "$src" -B "$b" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES=arm64 \
+	cmake -S "$src" -B "$b" -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$SDK" -DCMAKE_OSX_ARCHITECTURES="$ARCH" \
 		-DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN" -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
 		-DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$P" -DCMAKE_INSTALL_LIBDIR=lib \
 		-DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_PREFIX_PATH="$P" -DCMAKE_FIND_ROOT_PATH="$P" "$@"
@@ -106,7 +120,7 @@ step() {
 	local stamp
 	stamp="$P/.done-$1-$(declare -f "lib_$1" | shasum -a 256 | cut -c1-12)"
 	[ -f "$stamp" ] && return
-	echo "== iOS: $1"
+	echo "== $SDKNAME/$ARCH: $1"
 	rm -f "$P/.done-$1" "$P/.done-$1"-*
 	"lib_$1"
 	touch "$stamp"
@@ -183,8 +197,8 @@ lib_openssl() {
 	fetch https://github.com/openssl/openssl/releases/download/openssl-3.5.9/openssl-3.5.9.tar.gz 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
 	rm -rf "$A/deps-build/openssl" && cp -a "$SRC/openssl-3.5.9" "$A/deps-build/openssl"
 	(cd "$A/deps-build/openssl" && env -u CC -u CXX -u AR -u RANLIB -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS \
-		./Configure ios64-xcrun no-shared no-tests no-apps no-docs no-module no-legacy \
-		"-miphoneos-version-min=$MIN" \
+		./Configure "$OSTARGET" no-shared no-tests no-apps no-docs no-module no-legacy \
+		"$MINFLAG" \
 		--prefix="$P" --libdir=lib --openssldir=/nonexistent/medecomp-openssl \
 		&& make -j"$JOBS" build_libs && make install_dev)
 	licenses "$SRC/openssl-3.5.9" openssl

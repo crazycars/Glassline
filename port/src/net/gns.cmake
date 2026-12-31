@@ -173,7 +173,7 @@ function(medecomp_gns_ios prefix done timestamp jobs)
     # Всё остальное собирается в один архив: линковать его проще, чем перечень
     # из трёх десятков библиотек abseil.
     set(host ${MEDECOMP_EXT_DIR}/gns-host)
-    set(ios -DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT} -DCMAKE_OSX_ARCHITECTURES=arm64
+    set(ios -DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT} -DCMAKE_OSX_ARCHITECTURES=${CMAKE_OSX_ARCHITECTURES}
             -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
             -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${prefix} -DCMAKE_INSTALL_LIBDIR=lib

@@ -110,6 +110,8 @@ def main():
     ap.add_argument("--sysroot", help="sysroot зависимостей (по умолчанию build/ios/sysroot)")
     ap.add_argument("--version", default="dev")
     ap.add_argument("--out", help="куда положить .ipa (по умолчанию рядом со сборкой)")
+    ap.add_argument("--sim", action="store_true",
+                    help="сборка для симулятора: без подписи и без .ipa, остаётся каталог .app")
     args = ap.parse_args()
 
     build = Path(args.build).resolve()
@@ -137,7 +139,8 @@ def main():
     assets = stage / "Assets.xcassets"
     make_icons(ROOT / "port/branding/app-icon-512.png", assets)
     partial = stage / "actool-info.plist"
-    run("xcrun", "actool", assets, "--compile", app, "--platform", "iphoneos",
+    run("xcrun", "actool", assets, "--compile", app, "--platform",
+        "iphonesimulator" if args.sim else "iphoneos",
         "--minimum-deployment-target", MIN_OS, "--target-device", "iphone", "--target-device", "ipad",
         "--app-icon", "AppIcon", "--output-partial-info-plist", partial, stdout=subprocess.DEVNULL)
 
@@ -153,8 +156,19 @@ def main():
         data = plistlib.load(f)
     with open(partial, "rb") as f:
         data.update(plistlib.load(f))
+    if args.sim:
+        # x86_64-симулятор отказался бы ставить приложение с требованием arm64
+        data.pop("UIRequiredDeviceCapabilities", None)
     with open(info, "wb") as f:
         plistlib.dump(data, f)
+
+    status = build / "gen/port-status.json"
+    if args.sim:
+        # Симулятор принимает неподписанные .app; каталог оставляем на месте для simctl install
+        if status.is_file():
+            shutil.copy2(status, build / "port-status.json")
+        print(f"-> {app} (симулятор, без подписи)")
+        return
 
     # Ad-hoc подпись, чтобы Mach-O был валидным до переподписи в Sideloadly/AltStore
     run("xcrun", "codesign", "--force", "--sign", "-", "--timestamp=none", app)
@@ -162,7 +176,6 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
     run("zip", "-qry", out, "Payload", cwd=stage)
-    status = build / "gen/port-status.json"
     if status.is_file():
         shutil.copy2(status, out.parent / "port-status.json")
     size = out.stat().st_size / 1e6

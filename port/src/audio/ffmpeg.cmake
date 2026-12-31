@@ -40,11 +40,21 @@ elseif(MEDECOMP_IOS)
     medecomp_nospace(_nm ${CMAKE_NM})
     medecomp_nospace(_sysroot ${CMAKE_OSX_SYSROOT})
     set(_iosmin ${CMAKE_OSX_DEPLOYMENT_TARGET})
-    set(_target --enable-cross-compile --target-os=darwin --arch=aarch64 --cc=${_cc}
+    if(CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+        set(_ffarch aarch64)
+    else()
+        set(_ffarch ${CMAKE_OSX_ARCHITECTURES})
+    endif()
+    if(_sysroot MATCHES "[Ss]imulator")
+        set(_iosflag "-mios-simulator-version-min=${_iosmin}")
+    else()
+        set(_iosflag "-miphoneos-version-min=${_iosmin}")
+    endif()
+    set(_target --enable-cross-compile --target-os=darwin --arch=${_ffarch} --cc=${_cc}
                 --cxx=${_cxx} --ar=${_ar} --ranlib=${_ranlib} --nm=${_nm} --sysroot=${_sysroot}
-                "--extra-cflags=-arch arm64 -isysroot ${_sysroot} -miphoneos-version-min=${_iosmin}"
-                "--extra-cxxflags=-arch arm64 -isysroot ${_sysroot} -miphoneos-version-min=${_iosmin}"
-                "--extra-ldflags=-arch arm64 -isysroot ${_sysroot} -miphoneos-version-min=${_iosmin}"
+                "--extra-cflags=-arch ${CMAKE_OSX_ARCHITECTURES} -isysroot ${_sysroot} ${_iosflag}"
+                "--extra-cxxflags=-arch ${CMAKE_OSX_ARCHITECTURES} -isysroot ${_sysroot} ${_iosflag}"
+                "--extra-ldflags=-arch ${CMAKE_OSX_ARCHITECTURES} -isysroot ${_sysroot} ${_iosflag}"
                 --enable-pic --disable-asm --disable-inline-asm)
     set(_linkage --enable-static --disable-shared)
 elseif(EMSCRIPTEN)
