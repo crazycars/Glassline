@@ -93,7 +93,7 @@ autotools() {
 	local b=$A/deps-build/$name
 	rm -rf "$b" && mkdir -p "$b"
 	(cd "$b" && "$src/configure" --host=$HOSTTRIPLE --prefix="$P" --disable-shared --enable-static --with-pic "$@" \
-		&& { [ -z "$POSTCONF" ] || eval "$POSTCONF"; } \
+		&& { [ -z "${POSTCONF:-}" ] || eval "$POSTCONF"; } \
 		&& make -j"$JOBS" && make install)
 }
 
@@ -187,9 +187,11 @@ lib_expat() {
 
 lib_fontconfig() {
 	fetch https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e
-	# test/ не собирается под SDK iOS (clang 16+ строже к старому C-коду), а нам нужны только библиотеки
-	POSTCONF='sed -i "" "/^SUBDIRS =/ s/ test//" Makefile' \
-		autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
+	# test/ не собирается под SDK iOS (clang 16+ строже к старому C-коду), а нам нужны только библиотеки;
+	# POSTCONF сбрасываем явно: присваивание перед вызовом функции в bash остаётся в оболочке
+	POSTCONF='sed -i "" "/^SUBDIRS =/ s/ test//" Makefile'
+	autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
+	unset POSTCONF
 	licenses "$SRC/fontconfig-2.15.0" fontconfig
 }
 
