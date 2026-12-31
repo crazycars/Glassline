@@ -14,7 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NM = os.environ.get("NM") or "nm"
 UNDEF = re.compile(r"undefined reference to [`'](.+?)'|undefined symbol: (\S+)")
-UNDEF_MACHO = re.compile(r"undefined symbol: (.+?)\s*$|^\s+\"(.+?)\", referenced from:", re.M)
+# ld64.lld (osxcross): "undefined symbol: имя" (деманглированное); Apple ld: "_имя, referenced from:"
+# (в кавычках у классического ld64, без — у ld-prime), манглированное
+UNDEF_MACHO = re.compile(r"undefined symbol: (.+?)\s*$|^\s+\"?(.+?)\"?,\s+referenced from:", re.M)
 PREFIX = ""
 MACHO_MAGIC = (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xfe\xed\xfa\xce")
 
@@ -31,7 +33,9 @@ def undefined(cxx, flags, objects):
     if PREFIX:
         said = {re.sub(r"\s+", "", a or b) for a, b in UNDEF_MACHO.findall(r.stderr)}
         own = sorted(own_undefined(objects))
-        names = sorted(n for n, p in zip(own, demangle(own)) if re.sub(r"\s+", "", p) in said)
+        # ld64.lld печатает деманглированные имена (без префикса), Apple ld — как в nm (с "_")
+        names = sorted(n for n, p in zip(own, demangle(own))
+                       if n in said or PREFIX + n in said or re.sub(r"\s+", "", p) in said)
     else:
         names = sorted({a or b for a, b in UNDEF.findall(r.stderr)})
     if r.returncode != 0 and not names:
