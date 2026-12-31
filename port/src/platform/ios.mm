@@ -176,9 +176,9 @@ std::string shortMessage(NSError* error) {
     }
     if (s_pickFolder) {
         NSError* error = nil;
-        NSData* bookmark = [url bookmarkDataWithOptions:NSURLBookmarkCreationWithSecurityScope
-                       includingResourceValuesForKeys:nil
-                                        relativeToURL:nil
+        // Варианты *WithSecurityScope есть только в macOS: на iOS закладка документа/папки
+        // из picker'а несёт security scope неявно, доступ открывается при разрешении закладки
+        NSData* bookmark = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil
                                                   error:&error];
         s_pickResult = bookmark ? std::string([bookmark base64EncodedStringWithOptions:0].UTF8String)
                                 : std::string("-");
@@ -321,7 +321,8 @@ std::string iosPickFile(const std::string& dir, const char* mime) {
         s_pickResult.clear();
         s_pickState = 1;
         if (!s_picker) s_picker = [MedecompPicker new];
-        presentPicker(mime && strcmp(mime, "image/png") == 0 ? UTType.png : UTType.item);
+        // Базовые типы — глобальные константы UTCoreTypes.h (UTType.item/.png — имена Swift)
+        presentPicker(mime && strcmp(mime, "image/png") == 0 ? UTTypePNG : UTTypeItem);
         return waitPick();
     }
 }
@@ -332,7 +333,7 @@ std::string iosPickFolder() {
         s_pickResult.clear();
         s_pickState = 1;
         if (!s_picker) s_picker = [MedecompPicker new];
-        presentPicker(UTType.folder);
+        presentPicker(UTTypeFolder);
         return waitPick();
     }
 }
@@ -348,7 +349,7 @@ std::string iosSyncTextures(const std::string& bookmark, const std::string& dir)
         BOOL stale = NO;
         NSError* error = nil;
         NSURL* root = [NSURL URLByResolvingBookmarkData:data
-                                                options:NSURLBookmarkResolutionWithSecurityScope
+                                                options:NSURLBookmarkResolutionWithoutUI
                                           relativeToURL:nil
                                     bookmarkDataIsStale:&stale
                                                   error:&error];
