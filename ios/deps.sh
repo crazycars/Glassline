@@ -175,8 +175,11 @@ lib_libpng() {
 
 lib_freetype() {
 	fetch https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5
-	CC_BUILD=cc autotools freetype "$SRC/freetype-2.15.0" --with-zlib=yes --with-png=yes --with-harfbuzz=no \
-		--with-bzip2=no --with-brotli=no
+	# FreeType 2.15 на Apple-платформах сам подключает модуль шрифтов Apple HVF (hvf/Scaler.h в SDK
+	# iOS 18.4+/macOS 15.4+): libhvf.dylib есть только там, на iOS 14–18.3 dyld уронил бы приложение
+	# при запуске. Опции --without-hvf нет — подменяем кэшированный результат проверки заголовка
+	CC_BUILD=cc autotools freetype "$SRC/freetype-2.15.0" ac_cv_header_hvf_Scaler_h=no \
+		--with-zlib=yes --with-png=yes --with-harfbuzz=no --with-bzip2=no --with-brotli=no
 	licenses "$SRC/freetype-2.15.0" freetype
 }
 

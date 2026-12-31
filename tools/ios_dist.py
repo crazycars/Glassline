@@ -49,6 +49,35 @@ def run(*args, **kwargs):
     subprocess.run([str(a) for a in args], check=True, **kwargs)
 
 
+# Динамические библиотеки, которые приложению положено грузить: libSystem и публичные фреймворки.
+# Всё прочее из /usr/lib — приватные библиотеки (libhvf.dylib из SDK 18.4+, см. ios/deps.sh),
+# которых на старых iOS нет: dyld уронил бы приложение при запуске
+ALLOWED_USRLIB = {"libSystem.B.dylib", "libz.1.dylib", "libobjc.A.dylib", "libc++.1.dylib", "libc++abi.dylib"}
+
+
+def check_dylibs(exe):
+    """LC_LOAD_DYLIB исполняемого файла — только libSystem, libc++, libobjc и фреймворки."""
+    import struct
+    data = exe.read_bytes()
+    magic = struct.unpack_from("<I", data, 0)[0]
+    if magic != 0xFEEDFACF:
+        sys.exit(f"{exe}: не 64-битный Mach-O (magic {magic:#x})")
+    ncmds = struct.unpack_from("<I", data, 16)[0]
+    off, loaded = 32, []
+    for _ in range(ncmds):
+        cmd, size = struct.unpack_from("<II", data, off)
+        if cmd in (0xC, 0x20, 0x80000018, 0x8000001F, 0x80000023):  # LOAD / LAZY / WEAK / REEXPORT / UPWARD
+            name = data[off + 24:off + size].split(b"\0", 1)[0].decode()
+            loaded.append(name)
+        off += size
+    print("загружаемые dylib:", *loaded, sep="\n  ")
+    bad = [n for n in loaded
+           if not (n.startswith("/System/Library/Frameworks/")
+                   or n.rsplit("/", 1)[-1] in ALLOWED_USRLIB)]
+    if bad:
+        sys.exit(f"{exe}: сторонние/приватные библиотеки: {', '.join(bad)}")
+
+
 def port_name():
     text = (ROOT / "port/include/port/brand.h").read_text(encoding="utf-8")
     m = re.search(r'#define MEDECOMP_PORT_NAME "(.+)"', text)
@@ -134,6 +163,7 @@ def main():
     app.mkdir(parents=True)
 
     shutil.copy2(exe, app / name)
+    check_dylibs(app / name)
     resources(app, sysroot, build)
 
     # Экран запуска и иконки
