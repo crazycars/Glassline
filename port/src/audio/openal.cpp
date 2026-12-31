@@ -1,5 +1,5 @@
 #define _GNU_SOURCE
-#ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(MEDECOMP_IOS)
 #include <dlfcn.h>
 #endif
 #include <stdarg.h>
@@ -41,6 +41,12 @@ const int kSources = 1024;
 
 #ifdef __EMSCRIPTEN__
 #define HOOK(name) __wrap_##name
+#else
+#define HOOK(name) name
+#endif
+#if defined(__EMSCRIPTEN__) || defined(MEDECOMP_IOS)
+// На web настоящие функции получают префикс __real_ через --wrap;
+// для iOS так же собирается сам OpenAL Soft (переименования -D в ios/deps.sh)
 }
 extern "C" {
 void* __real_alGetProcAddress(const char*);
@@ -83,8 +89,6 @@ void* nextAddress(const char* name) {
     return it == table.end() ? nullptr : it->second;
 }
 #else
-#define HOOK(name) name
-
 void* nextAddress(const char* name) { return dlsym(RTLD_NEXT, name); }
 #endif
 
@@ -135,7 +139,7 @@ extern "C" void* HOOK(alGetProcAddress)(const char* name) {
         return reinterpret_cast<void*>(&bufferDataStatic);
     if (name != 0 && strcmp(name, "alcMacOSXMixerOutputRate") == 0)
         return 0;
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || defined(MEDECOMP_IOS)
     return __real_alGetProcAddress(name);
 #else
     return dlsym(RTLD_NEXT, name);

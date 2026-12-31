@@ -18,6 +18,14 @@
 #include "steam/steamnetworkingcustomsignaling.h"
 #include "steam/steamnetworkingsockets_flat.h"
 
+#ifdef MEDECOMP_IOS
+// Эти две точки входа GNS объявлены только в неплоском заголовке; связь C (их ищет dlsym)
+extern "C" {
+bool GameNetworkingSockets_Init(const SteamNetworkingIdentity*, SteamNetworkingErrMsg&);
+void GameNetworkingSockets_Kill();
+}
+#endif
+
 namespace port {
 namespace net {
 
@@ -148,6 +156,42 @@ bool load() {
     if (s_tried) return s_ok;
     s_tried = true;
     void* lib = nullptr;
+    using Accessor = ISteamNetworkingSockets* (*)();
+    using UtilsAccessor = ISteamNetworkingUtils* (*)();
+    Accessor accessor = nullptr;
+    UtilsAccessor utilsAccessor = nullptr;
+    bool ok = false;
+#ifdef MEDECOMP_IOS
+    // GameNetworkingSockets слинкована статически (port/src/net/gns.cmake): dlopen на iOS нельзя
+    (void)lib;
+    log("GameNetworkingSockets — статически");
+    s_found = true;
+    accessor = &SteamAPI_SteamNetworkingSockets_v009;
+    utilsAccessor = &SteamAPI_SteamNetworkingUtils_v003;
+    s_api.init = &GameNetworkingSockets_Init;
+    s_api.kill = &GameNetworkingSockets_Kill;
+    s_api.listen = &SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP;
+    s_api.connectIP = &SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress;
+    s_api.accept = &SteamAPI_ISteamNetworkingSockets_AcceptConnection;
+    s_api.close = &SteamAPI_ISteamNetworkingSockets_CloseConnection;
+    s_api.closeListen = &SteamAPI_ISteamNetworkingSockets_CloseListenSocket;
+    s_api.sendTo = &SteamAPI_ISteamNetworkingSockets_SendMessageToConnection;
+    s_api.createGroup = &SteamAPI_ISteamNetworkingSockets_CreatePollGroup;
+    s_api.setGroup = &SteamAPI_ISteamNetworkingSockets_SetConnectionPollGroup;
+    s_api.receive = &SteamAPI_ISteamNetworkingSockets_ReceiveMessagesOnPollGroup;
+    s_api.runCallbacks = &SteamAPI_ISteamNetworkingSockets_RunCallbacks;
+    s_api.status = &SteamAPI_ISteamNetworkingSockets_GetConnectionRealTimeStatus;
+    s_api.parse = &SteamAPI_SteamNetworkingIPAddr_ParseString;
+    s_api.release = &SteamAPI_SteamNetworkingMessage_t_Release;
+    s_api.listenP2P = &SteamAPI_ISteamNetworkingSockets_CreateListenSocketP2P;
+    s_api.connectP2P = &SteamAPI_ISteamNetworkingSockets_ConnectP2PCustomSignaling;
+    s_api.receivedSignal = &SteamAPI_ISteamNetworkingSockets_ReceivedP2PCustomSignal;
+    s_api.identityToString = &SteamAPI_SteamNetworkingIdentity_ToString;
+    s_api.setConfigString = &SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueString;
+    s_api.setConfigInt = &SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32;
+    ok = true;
+    s_p2p = true;
+#else
 #ifdef _WIN32
     std::string path = exeDir() + "/libGameNetworkingSockets.dll";
 #elif defined(__ANDROID__)
@@ -166,11 +210,9 @@ bool load() {
     }
     log("GameNetworkingSockets — %s", path.c_str());
     s_found = true;
-    using Accessor = ISteamNetworkingSockets* (*)();
-    Accessor accessor = nullptr;
     for (const char* name : {"SteamNetworkingSockets_LibV12", "SteamAPI_SteamNetworkingSockets_v009"})
         if ((accessor = reinterpret_cast<Accessor>(dlsym(lib, name)))) break;
-    bool ok = sym(lib, "GameNetworkingSockets_Init", &s_api.init) && sym(lib, "GameNetworkingSockets_Kill", &s_api.kill) &&
+    ok = sym(lib, "GameNetworkingSockets_Init", &s_api.init) && sym(lib, "GameNetworkingSockets_Kill", &s_api.kill) &&
               sym(lib, "SteamAPI_ISteamNetworkingSockets_CreateListenSocketIP", &s_api.listen) &&
               sym(lib, "SteamAPI_ISteamNetworkingSockets_ConnectByIPAddress", &s_api.connectIP) &&
               sym(lib, "SteamAPI_ISteamNetworkingSockets_AcceptConnection", &s_api.accept) &&
@@ -184,8 +226,6 @@ bool load() {
               sym(lib, "SteamAPI_SteamNetworkingIPAddr_ParseString", &s_api.parse) &&
               sym(lib, "SteamAPI_SteamNetworkingMessage_t_Release", &s_api.release);
     s_api.status = reinterpret_cast<decltype(s_api.status)>(dlsym(lib, "SteamAPI_ISteamNetworkingSockets_GetConnectionRealTimeStatus"));
-    using UtilsAccessor = ISteamNetworkingUtils* (*)();
-    UtilsAccessor utilsAccessor = nullptr;
     for (const char* name : {"SteamNetworkingUtils_LibV4", "SteamAPI_SteamNetworkingUtils_v003"})
         if ((utilsAccessor = reinterpret_cast<UtilsAccessor>(dlsym(lib, name)))) break;
     s_p2p = utilsAccessor &&
@@ -195,6 +235,7 @@ bool load() {
             sym(lib, "SteamAPI_SteamNetworkingIdentity_ToString", &s_api.identityToString) &&
             sym(lib, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueString", &s_api.setConfigString) &&
             sym(lib, "SteamAPI_ISteamNetworkingUtils_SetGlobalConfigValueInt32", &s_api.setConfigInt);
+#endif
     if (!ok || !accessor) {
         if (!accessor) s_why = "нет SteamNetworkingSockets_LibV12";
         return false;
@@ -230,8 +271,12 @@ bool load() {
         }
         const char* level = getenv("MEDECOMP_NET_LOG");
         s_gnsStderr = level && atoi(level) >= 3;
+#ifdef MEDECOMP_IOS
+        auto debugOutput = &SteamAPI_ISteamNetworkingUtils_SetDebugOutputFunction;
+#else
         auto debugOutput = reinterpret_cast<decltype(&SteamAPI_ISteamNetworkingUtils_SetDebugOutputFunction)>(
             dlsym(lib, "SteamAPI_ISteamNetworkingUtils_SetDebugOutputFunction"));
+#endif
         ESteamNetworkingSocketsDebugOutputType detail =
             s_gnsStderr ? k_ESteamNetworkingSocketsDebugOutputType_Verbose : k_ESteamNetworkingSocketsDebugOutputType_Msg;
         if (debugOutput) {

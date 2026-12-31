@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(MEDECOMP_IOS)
 #include <execinfo.h>
 #include <signal.h>
 #ifdef __APPLE__
@@ -327,7 +327,7 @@ void logToFile() {
 }
 #endif
 
-#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+#if !defined(_WIN32) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(MEDECOMP_IOS)
 void crashSignal(int sig, siginfo_t* info, void*) {
     const char* name = sig == SIGSEGV ? "SIGSEGV" : sig == SIGBUS ? "SIGBUS" : sig == SIGFPE ? "SIGFPE"
                      : sig == SIGILL ? "SIGILL" : sig == SIGABRT ? "SIGABRT" : "?";
@@ -363,7 +363,7 @@ void crashHandlers() {
 }
 #endif
 
-#if defined(_WIN32) || defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+#if defined(_WIN32) || defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(MEDECOMP_IOS)
 void systemLanguage() {
     for (const char* var : {"MEDECOMP_LANG", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"})
         if (const char* v = getenv(var); v && *v) return;
@@ -383,9 +383,16 @@ void systemLanguage() {
 }
 #endif
 
+#ifdef MEDECOMP_IOS
+int sessionMain(int argc, char** argv) {
+#else
 int main(int argc, char** argv) {
+#endif
 #if defined(__ANDROID__)
     port::platform::androidStartup();
+    systemLanguage();
+#elif defined(MEDECOMP_IOS)
+    port::platform::iosStartup();
     systemLanguage();
 #elif defined(_WIN32)
     port::platform::windowsStartup();
@@ -557,3 +564,20 @@ int main(int argc, char** argv) {
     if (s_toLauncher) openLauncher();
     return code;
 }
+
+#ifdef MEDECOMP_IOS
+// iOS не перезапускает процесс: после appRestart() (openLauncher, выход из редактора)
+// начинаем новую сессию с лаунчера — как web делает повторным входом в main из JS.
+// Этот main макросом SDL_main.h становится SDL_main; настоящий main — в ios.mm.
+int main(int argc, char** argv) {
+    for (;;) {
+        int code = sessionMain(argc, argv);
+        if (!port::platform::takeRestartRequest()) return code;
+        static char launcher[] = "--launcher";
+        static char* relaunch[3] = {nullptr, launcher, nullptr};
+        relaunch[0] = argv[0];
+        argc = 2;
+        argv = relaunch;
+    }
+}
+#endif

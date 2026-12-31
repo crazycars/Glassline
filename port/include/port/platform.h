@@ -158,7 +158,8 @@ float iosDensity();
 std::string iosPickFile(const std::string& dir, const char* mime);
 std::string iosPickFolder();
 std::string iosSyncTextures(const std::string& bookmark, const std::string& dir);
-void iosShareFile(const std::string& path, const std::string& name);
+std::string iosShareFile(const std::string& path, const std::string& name);
+bool takeRestartRequest();
 #endif
 #ifdef MEDECOMP_ONE_PROCESS
 bool takeEditorRequest(std::string* id);

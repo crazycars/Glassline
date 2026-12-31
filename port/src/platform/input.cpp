@@ -871,7 +871,7 @@ bool inputEvent(const SDL_Event& e) {
     return false;
 }
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
 SDL_Sensor* s_accel;
 bool s_accelTried;
 int s_rotation;
@@ -889,7 +889,11 @@ void accelTilt(Uint32 now) {
     float a[3];
     if (SDL_SensorGetData(s_accel, a, 3) != 0) return;
     if (!s_rotationAt || now - s_rotationAt > 500) {
+#ifdef __ANDROID__
         s_rotation = (androidDisplayRotation() + turn::quarter(SDL_GetKeyboardFocus())) & 3;
+#else
+        s_rotation = (iosDisplayRotation() + turn::quarter(SDL_GetKeyboardFocus())) & 3;
+#endif
         s_rotationAt = now | 1;
     }
     float sx = a[0], sy = a[1];
@@ -904,7 +908,7 @@ void accelTilt(Uint32 now) {
 
 void inputUpdate() {
     Uint32 now = SDL_GetTicks();
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     accelTilt(now);
 #endif
     static bool loaded = (loadScript(), true);

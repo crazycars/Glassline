@@ -233,6 +233,17 @@ void pick(Kind kind, const std::string& current, const std::string& title) {
             result = port::platform::androidPickFile(data + (kind == Ipa ? "/game" : "/imports"),
                                                      kind == Png ? "image/png" : "*/*");
         }
+#elif defined(MEDECOMP_IOS)
+        ran = true;
+        const std::string data = port::files::dataDir();
+        if (folder) {
+            // Папка music в Documents видна в приложении «Файлы» — файлы кладут туда сами
+            result = data + "/music";
+            mkdir(result.c_str(), 0755);
+        } else {
+            result = port::platform::iosPickFile(data + (kind == Ipa ? "/game" : "/imports"),
+                                                 kind == Png ? "image/png" : "*/*");
+        }
 #else
         const char* desktop = getenv("XDG_CURRENT_DESKTOP");
         bool kde = desktop && strstr(desktop, "KDE");

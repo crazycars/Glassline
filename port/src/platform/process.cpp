@@ -102,6 +102,11 @@ std::string selfPath() {
     if (_NSGetExecutablePath(buf, &size) != 0) return std::string();
     return realpath(buf, real) ? std::string(real) : std::string(buf);
 }
+#ifdef MEDECOMP_IOS
+// Песочница iOS: дочерних процессов нет (как на Android)
+long spawn(const std::vector<std::string>&, const std::vector<std::string>&) { return 0; }
+int poll(long) { return 1; }
+#endif
 #else
 std::string selfPath() {
     char buf[4096];

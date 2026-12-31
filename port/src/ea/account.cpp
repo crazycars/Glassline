@@ -18,6 +18,14 @@
 #define STBI_NO_STDIO
 #include "../../third_party/stb/stb_image.h"
 
+#ifdef MEDECOMP_IOS
+// qrencode слинкована статически (ios/deps.sh); dlopen на iOS нельзя
+extern "C" {
+void* QRcode_encodeString(const char*, int, int, int, int);
+void QRcode_free(void*);
+}
+#endif
+
 namespace port {
 namespace online {
 
@@ -215,12 +223,17 @@ bool qrCode(const std::string& text, int* width, std::vector<bool>* modules) {
         std::lock_guard<std::mutex> lock(mu);
         if (!tried) {
             tried = true;
+#ifdef MEDECOMP_IOS
+            encode = (QRcode * (*)(const char*, int, int, int, int)) & QRcode_encodeString;
+            release = (void (*)(QRcode*))&QRcode_free;
+#else
             static const char* const names[] = {"libqrencode.so.4", "libqrencode.so", nullptr};
             void* lib = nullptr;
             if (openLib(names, &lib)) {
                 encode = (QRcode * (*)(const char*, int, int, int, int)) dlsym(lib, "QRcode_encodeString");
                 release = (void (*)(QRcode*))dlsym(lib, "QRcode_free");
             }
+#endif
         }
     }
     if (!encode || !release) return false;

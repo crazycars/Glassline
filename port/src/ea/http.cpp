@@ -24,6 +24,22 @@
 
 #include "json.h"
 
+#ifdef MEDECOMP_IOS
+// На iOS libcurl слинкована статически (ios/deps.sh); объявления повторяют ABI curl,
+// заголовки не нужны — константы параметров уже заданы ниже числами
+extern "C" {
+int curl_global_init(long);
+void* curl_easy_init();
+int curl_easy_setopt(void*, int, ...);
+int curl_easy_perform(void*);
+int curl_easy_getinfo(void*, int, ...);
+void curl_easy_cleanup(void*);
+const char* curl_easy_strerror(int);
+void* curl_slist_append(void*, const char*);
+void curl_slist_free_all(void*);
+}
+#endif
+
 namespace port {
 namespace online {
 
@@ -104,6 +120,21 @@ bool load() {
     std::lock_guard<std::mutex> lock(s_mu);
     if (s_tried) return s_ok;
     s_tried = true;
+#ifdef MEDECOMP_IOS
+    // dlopen на iOS запрещён — таблица заполняется статическими символами libcurl.
+    // WebSocket (curl_ws_*) в нашу сборку curl не входит — как и в android-сборке, где dlsym их не находит.
+    s_curl.globalInit = &curl_global_init;
+    s_curl.init = &curl_easy_init;
+    s_curl.setopt = &curl_easy_setopt;
+    s_curl.perform = &curl_easy_perform;
+    s_curl.getinfo = &curl_easy_getinfo;
+    s_curl.cleanup = &curl_easy_cleanup;
+    s_curl.strerror = &curl_easy_strerror;
+    s_curl.slistAppend = (Slist * (*)(Slist*, const char*))&curl_slist_append;
+    s_curl.slistFree = (void (*)(Slist*))&curl_slist_free_all;
+    s_curl.wsRecv = nullptr;
+    s_curl.wsSend = nullptr;
+#else
     const char* names[] = {getenv("MEDECOMP_CURL"), "libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.so"};
     void* lib = nullptr;
     for (const char* name : names)
@@ -131,6 +162,7 @@ bool load() {
     }
     s_curl.wsRecv = (int (*)(void*, void*, size_t, size_t*, const WsFrame**))dlsym(lib, "curl_ws_recv");
     s_curl.wsSend = (int (*)(void*, const void*, size_t, size_t*, long long, unsigned))dlsym(lib, "curl_ws_send");
+#endif
     if (s_curl.globalInit(kGlobalDefault) != 0) {
         s_why = "curl_global_init не удался";
         return false;
