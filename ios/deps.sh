@@ -64,7 +64,12 @@ export AR=$(xcrun --find ar) RANLIB=$(xcrun --find ranlib) STRIP=$(xcrun --find 
 export CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC" CPPFLAGS="-I$P/include" LDFLAGS="-L$P/lib"
 export PKG_CONFIG_LIBDIR=$P/lib/pkgconfig:$P/share/pkgconfig
 unset PKG_CONFIG_PATH
-HOSTTRIPLE=$ARCH-apple-darwin
+# autotools' config.sub (в том числе старый, из tarball'ов) знает aarch64, но не arm64
+case "$ARCH" in
+arm64) AUTOMACH=aarch64 ;;
+*) AUTOMACH=$ARCH ;;
+esac
+HOSTTRIPLE=$AUTOMACH-apple-darwin
 
 fetch() {
 	local f=$SRC/${3:-$(basename "$1")}
@@ -88,6 +93,7 @@ autotools() {
 	local b=$A/deps-build/$name
 	rm -rf "$b" && mkdir -p "$b"
 	(cd "$b" && "$src/configure" --host=$HOSTTRIPLE --prefix="$P" --disable-shared --enable-static --with-pic "$@" \
+		&& { [ -z "$POSTCONF" ] || eval "$POSTCONF"; } \
 		&& make -j"$JOBS" && make install)
 }
 
@@ -181,7 +187,9 @@ lib_expat() {
 
 lib_fontconfig() {
 	fetch https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e
-	autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
+	# test/ не собирается под SDK iOS (clang 16+ строже к старому C-коду), а нам нужны только библиотеки
+	POSTCONF='sed -i "" "/^SUBDIRS =/ s/ test//" Makefile' \
+		autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
 	licenses "$SRC/fontconfig-2.15.0" fontconfig
 }
 
