@@ -193,13 +193,9 @@ lib_fontconfig() {
 	# test/ не собирается под SDK iOS (clang 16+ строже к старому C-коду), а нам нужны только
 	# библиотеки: SUBDIRS перебивается с командной строки make (уходит и в рекурсивные make).
 	# Список выводим из самого дерева исходников — угаданный вручную не совпал с 2.15.0
+	# Без case/for внутри $( ): bash 3.2 (macOS) спотыкается о «;;» в многострочной подстановке
 	local subs
-	subs=$(cd "$SRC/fontconfig-2.15.0" && for d in */; do
-		d=${d%/}
-		[ -f "$d/Makefile.in" ] || continue
-		case "$d" in test | doc) continue ;; esac
-		printf '%s ' "$d"
-	done)
+	subs=$(cd "$SRC/fontconfig-2.15.0" && ls -d */Makefile.in | cut -d/ -f1 | grep -vx -e test -e doc | tr '\n' ' ')
 	MAKEVARS="SUBDIRS=$subs"
 	autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
 	unset MAKEVARS
