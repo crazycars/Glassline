@@ -288,14 +288,15 @@ void iosStartup() {
 }
 
 int iosDisplayRotation() {
-    // Соответствие поворотов Android (Surface.ROTATION_*): LandscapeRight ≈ ROTATION_90.
-    // Если наклон в игре окажется зеркальным, пары 1/3 поменять местами.
+    // Соответствие поворотам Android (Surface.ROTATION_*): ROTATION_90 — устройство повёрнуто против
+    // часовой, кнопка «Домой» справа; в UIInterfaceOrientation это LandscapeLeft (у UIDeviceOrientation
+    // наоборот). Сенсор SDL (CoreMotion) отдаёт ускорение в системе устройства, как и на Android.
     __block int rotation = 0;
     void (^read)(void) = ^{
         switch (keyWindow().windowScene.interfaceOrientation) {
-        case UIInterfaceOrientationLandscapeRight: rotation = 1; break;
+        case UIInterfaceOrientationLandscapeLeft: rotation = 1; break;
         case UIInterfaceOrientationPortraitUpsideDown: rotation = 2; break;
-        case UIInterfaceOrientationLandscapeLeft: rotation = 3; break;
+        case UIInterfaceOrientationLandscapeRight: rotation = 3; break;
         default: rotation = 0; break;
         }
     };
