@@ -3,6 +3,7 @@ name: iOS
 on:
   workflow_dispatch:
   push:
+    branches: [ios-port]
     tags: ["v*"]
 
 # Сборка только читает репозиторий; неподписанный .ipa уходит артефактом —
