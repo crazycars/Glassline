@@ -123,6 +123,11 @@ extern "C" void UIImageWriteToSavedPhotosAlbum(UIImage* image, void* target, SEL
         std::string shown = port::platform::androidSaveToDownloads(path, path.substr(path.find_last_of('/') + 1), "image/png");
         if (!shown.empty()) path = shown;
     }
+#elif defined(MEDECOMP_IOS)
+    if (ok) {
+        std::string shown = port::platform::iosShareFile(path, path.substr(path.find_last_of('/') + 1));
+        if (!shown.empty()) path = shown;
+    }
 #endif
     if (ok)
         fprintf(stderr, "medecomp: фото сохранено: %s\n", path.c_str());

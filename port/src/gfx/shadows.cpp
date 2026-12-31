@@ -70,7 +70,7 @@ namespace gfx {
 
 namespace {
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
 const int kSize = 2048;
 #else
 const int kSize = 4096;

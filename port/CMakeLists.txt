@@ -70,7 +70,7 @@ if(MEDECOMP_IOS)
     # so the frameworks SDL2, OpenAL Soft and the port itself need go on the link line —
     # both for the real link and for the port_stubs.py probe (it reuses MEDECOMP_LINK_FLAGS).
     foreach(_fw UIKit Foundation CoreGraphics QuartzCore OpenGLES AudioToolbox CoreAudio
-                AVFoundation CoreMotion GameController Security CoreFoundation)
+                AVFoundation CoreMotion GameController Security CoreFoundation UniformTypeIdentifiers)
         list(APPEND MEDECOMP_LINK_FLAGS -framework ${_fw})
     endforeach()
     list(APPEND MEDECOMP_LINK_FLAGS -ObjC)

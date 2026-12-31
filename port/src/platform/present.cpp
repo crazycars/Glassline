@@ -105,8 +105,12 @@ int s_waiting;
 std::atomic<bool> s_background(false);
 std::thread::id s_mainThread;
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
 int SDLCALL appEvents(void*, SDL_Event* e) {
+#ifdef MEDECOMP_IOS
+    // На iOS поверхность не уничтожается — просто не рисуем в фоне (GLES в фоне запрещён)
+    if (e->type == SDL_APP_WILLENTERBACKGROUND) s_background = true;
+#endif
     if (e->type == SDL_APP_DIDENTERFOREGROUND) s_background = false;
     return 1;
 }
@@ -482,7 +486,7 @@ bool gamescopeSession() {
 }
 
 WindowMode windowModeSetting() {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     return WindowMode::Borderless;
 #else
     std::string mode = settings::get("window");
@@ -883,7 +887,7 @@ bool createWindow(const char* title) {
     if (!s_context) return false;
     s_owner = std::this_thread::get_id();
     s_mainThread = s_owner;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     SDL_AddEventWatch(appEvents, nullptr);
 #endif
     int aw = 0, ah = 0;
@@ -903,7 +907,7 @@ bool createWindow(const char* title) {
         } else {
             SDL_GetWindowSize(s_window, &aw, &ah);
         }
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         if (aw < ah) std::swap(aw, ah);
 #endif
     }

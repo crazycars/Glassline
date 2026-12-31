@@ -658,6 +658,12 @@ void tab(float scale, bool russian) {
                    "Custom skins live in the app's folder — install them with Import texture… and Import model… from any "
                    "folder on the phone. The game puts the Blender template and texture bases into Downloads, the "
                    "MoonCellar folder.");
+#elif defined(MEDECOMP_IOS)
+        s_note = L("Свои скины лежат в папке приложения — их ставят «Импорт текстуры…» и «Импорт модели…» из приложения "
+                   "«Файлы». Шаблон для Blender и основы текстур игра кладёт в «Файлы», папка Glassline/exports.",
+                   "Custom skins live in the app's folder — install them with Import texture… and Import model… from the "
+                   "Files app. The game puts the Blender template and texture bases into Files, the Glassline/exports "
+                   "folder.");
 #else
         port::platform::openURL(("file://" + skins::folder()).c_str());
 #endif
@@ -732,7 +738,7 @@ void tab(float scale, bool russian) {
     if (!notice.empty()) colored(mcui::tokens::kColorAttention, notice);
     if (!s_note.empty()) colored(mcui::tokens::kColorAttention, s_note);
     if (!s_cloudNote.empty()) colored(mcui::tokens::kColorAttention, s_cloudNote);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     {
         std::string shown = chosen.empty() ? std::string() : readFile(cacheDir() + "/exported-" + chosen);
         if (!shown.empty())
@@ -965,6 +971,16 @@ void exportTemplate() {
                ": on a computer (over USB) bind your model to this skeleton (keep the bones and the pose), export glTF "
                "2.0 (.glb) with a texture, copy it to the phone and use Import model….");
     return;
+#elif defined(MEDECOMP_IOS)
+    {
+        std::string shown = iosShareFile(cacheDir() + "/faith-template.glb", "faith-template.glb");
+        s_note = std::string(L("Шаблон — ", "The template is ")) + shown +
+                 L(": на компьютере привяжите к этому скелету свою модель (кости и позу не менять), выгрузите в "
+                   "glTF 2.0 (.glb) с текстурой, перенесите на устройство и — «Импорт модели…».",
+                   ": on a computer bind your model to this skeleton (keep the bones and the pose), export glTF 2.0 "
+                   "(.glb) with a texture, transfer it to the device and use Import model….");
+        return;
+    }
 #endif
     makeDirs(skins::folder());
     std::ofstream((skins::folder() + "/faith-template.glb").c_str(), std::ios::binary).write(bytes.data(), std::streamsize(bytes.size()));

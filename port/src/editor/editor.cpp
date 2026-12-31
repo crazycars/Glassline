@@ -61,7 +61,7 @@ float webEditorScale(float width, float height) {
 
 const float kSnap = 0.25f;
 const float kLongPressSec = 0.5f;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
 const bool kTouchScreen = true;
 #else
 const bool kTouchScreen = false;
@@ -662,7 +662,7 @@ class Editor {
 public:
     Editor(const char* argv0, float scale, SDL_Renderer* renderer) : m_argv0(argv0), m_scale(scale), m_renderer(renderer) {
         m_touchSeen = port::platform::defaultTouchInput();
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         m_levelOpen = false;
 #elif defined(__EMSCRIPTEN__)
         if (scale < 1.0f) m_levelOpen = false;
@@ -1046,7 +1046,7 @@ public:
     }
 
     bool compactMobile() const {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         return true;
 #elif defined(__EMSCRIPTEN__)
         return ImGui::GetIO().DisplaySize.x < 900 || ImGui::GetIO().DisplaySize.y < 620;
@@ -4014,7 +4014,7 @@ int run(const std::string& id, const char* argv0) {
         return 1;
     }
     const int kWidth = 1280, kHeight = 800;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     const Uint32 kFlags = SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_ALLOW_HIGHDPI;
 #elif defined(__EMSCRIPTEN__)
     const Uint32 kFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
@@ -4038,7 +4038,7 @@ int run(const std::string& id, const char* argv0) {
     int pixelW = 0, pixelH = 0;
     SDL_GetWindowSizeInPixels(window, &pixelW, &pixelH);
     float scale = port::platform::displayScale(window, pixelW);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     scale = 0.8f * std::max(1.0f, std::min(scale,
         std::min(std::max(pixelW, pixelH) / float(kWidth), std::min(pixelW, pixelH) / float(kHeight))));
 #elif defined(__EMSCRIPTEN__)

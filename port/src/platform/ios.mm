@@ -439,27 +439,16 @@ std::string iosSyncTextures(const std::string& bookmark, const std::string& dir)
 }
 
 std::string iosShareFile(const std::string& path, const std::string& name) {
-    // Экспорт — в Documents/exports (видно в «Файлах»), плюс лист «Поделиться», если есть окно
+    // Аналог androidSaveToDownloads: экспорт копируется в Documents/exports —
+    // папка видна в приложении «Файлы» (UIFileSharingEnabled), оттуда файл
+    // можно отправить куда угодно. Лист «Поделиться» не показываем: экспорт
+    // бывает массовым (текстуры всех скинов) и диалог встал бы в очередь.
     const std::string dir = port::files::dataDir() + "/exports";
     const std::string dest = dir + "/" + name;
     if (path != dest) {
         const std::string data = readFile(path);
         if (data.empty() || !writeFile(dest, data)) return std::string();
     }
-    dispatch_async(dispatch_get_main_queue(), ^{
-        @autoreleasepool {
-            UIViewController* root = topController();
-            if (!root) return;
-            NSURL* url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:dest.c_str()]];
-            UIActivityViewController* sheet =
-                [[UIActivityViewController alloc] initWithActivityItems:@[ url ] applicationActivities:nil];
-            // На iPad лист обязан иметь якорь popover, иначе исключение
-            sheet.popoverPresentationController.sourceView = root.view;
-            sheet.popoverPresentationController.sourceRect =
-                CGRectMake(CGRectGetMidX(root.view.bounds), CGRectGetMidY(root.view.bounds), 1, 1);
-            [root presentViewController:sheet animated:YES completion:nil];
-        }
-    });
     return "Files/" MEDECOMP_PORT_NAME "/exports/" + name;
 }
 

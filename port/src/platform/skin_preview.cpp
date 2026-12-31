@@ -212,11 +212,15 @@ void exportTexture(const char* spec) {
     int w = image->getMipMapWidth(0), h = image->getMipMapHeight(0);
     bool ok = port::gfx::writePNG(path, w, h, rgba.data());
     fprintf(stderr, "medecomp: текстура «%s» %dx%d -> %s%s\n", key.c_str(), w, h, path.c_str(), ok ? "" : " — не записать");
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     size_t slash = path.find_last_of('/'), prev = slash == std::string::npos ? slash : path.find_last_of('/', slash - 1);
     if (ok && prev != std::string::npos) {
         std::string id = path.substr(prev + 1, slash - prev - 1);
+#ifdef __ANDROID__
         std::string shown = port::platform::androidSaveToDownloads(path, id + "-texture.png", "image/png");
+#else
+        std::string shown = port::platform::iosShareFile(path, id + "-texture.png");
+#endif
         if (!shown.empty()) std::ofstream((s_dir + "/exported-" + id).c_str()) << shown;
     }
 #endif

@@ -328,7 +328,7 @@ void findTarget() {
     }
 #ifdef _WIN32
     s_target = exeDir(), s_zip = true;
-#elif !defined(__ANDROID__)
+#elif !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
     if (const char* appimage = getenv("APPIMAGE"); appimage && *appimage) s_target = appimage, s_zip = false;
 #endif
 }

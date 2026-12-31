@@ -40,7 +40,7 @@ inline float medecomp_hor_fov(float vfov, float width, float height) {
     return 2.0f * atanf(tanf(vfov * 0.00872664626f) * width / height) * 57.2957795f;
 }
 #endif
-#if defined(MEDECOMP_PORT) && !defined(__ANDROID__)
+#if defined(MEDECOMP_PORT) && !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
 #define MEDECOMP_SPLIT_STACKED 1
 #endif
 #ifdef __cplusplus

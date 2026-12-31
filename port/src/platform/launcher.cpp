@@ -72,11 +72,11 @@ bool s_russian;
 bool s_arrowGlyph;
 const char* L(const char* ru, const char* en) { return s_russian ? ru : en; }
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
 struct TextureFolder {
     std::mutex mu;
     enum class Stage { Idle, Picking, Syncing } stage = Stage::Idle;
-    std::string uri;
+    std::string uri;  // Android: tree URI; iOS: security-scoped bookmark (base64)
     bool picked = false;
     bool synced = false;
     std::string report;
@@ -120,7 +120,11 @@ void startTextureSync(const std::string& uri) {
         s_textures.message.clear();
     }
     std::thread([uri] {
+#ifdef __ANDROID__
         std::string report = port::platform::androidSyncTextures(uri, port::gfx::texturesDir());
+#else
+        std::string report = port::platform::iosSyncTextures(uri, port::gfx::texturesDir());
+#endif
         std::lock_guard<std::mutex> lock(s_textures.mu);
         s_textures.report = report;
         s_textures.synced = true;
@@ -135,7 +139,11 @@ void chooseTextureFolder() {
         s_textures.message.clear();
     }
     std::thread([] {
+#ifdef __ANDROID__
         std::string uri = port::platform::androidPickFolder();
+#else
+        std::string uri = port::platform::iosPickFolder();
+#endif
         std::lock_guard<std::mutex> lock(s_textures.mu);
         s_textures.uri = uri;
         s_textures.picked = true;
@@ -565,7 +573,7 @@ void languageSection(std::string* language, float scale) {
 std::string s_hdGame;
 
 inline bool compactButton(const char* label) {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     return ImGui::Button(label, ImVec2(0, ImGui::GetFrameHeight()));
 #else
     return ImGui::SmallButton(label);
@@ -642,7 +650,7 @@ void displayTab(bool* original, int* mode, int* fps, int* upscale, float* sharpn
                            : L("Этот браузер не поддерживает полноэкранный режим страницы. Игра работает во вкладке.",
                                "This browser does not support fullscreen pages. The game runs in the tab."));
     const int display = screen->display;
-#elif !defined(__ANDROID__)
+#elif !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
     int displays = std::max(1, SDL_GetNumVideoDisplays());
     if (screen->display < 0 || screen->display >= displays) screen->display = 0;
     auto displayName = [](int i) {
@@ -968,7 +976,7 @@ void displayTab(bool* original, int* mode, int* fps, int* upscale, float* sharpn
     mcui::Toggle(L("Свои текстуры", "Custom textures"), pack);
     ImGui::SameLine();
     if (compactButton(L("Папка", "Folder"))) {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         chooseTextureFolder();
 #else
         std::string dir = port::gfx::texturesDir();
@@ -976,7 +984,7 @@ void displayTab(bool* original, int* mode, int* fps, int* upscale, float* sharpn
         port::platform::openURL(("file://" + dir).c_str());
 #endif
     }
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     {
         std::lock_guard<std::mutex> lock(s_textures.mu);
         if (!s_textures.message.empty())
@@ -1679,6 +1687,14 @@ void exportLevel(const std::string& id) {
         }
         remove(path.c_str());
     }
+#elif defined(MEDECOMP_IOS)
+    const std::string path = port::files::dataDir() + "/cache/" + name;
+    std::string shown;
+    if (port::platform::exportLevelFile(id, path, &error)) {
+        shown = port::platform::iosShareFile(path, name);
+        remove(path.c_str());
+    }
+    if (shown.empty() && error.empty()) error = "?";
 #else
     const std::string dir = port::files::dataDir() + "/exports", shown = dir + "/" + name;
     mkdir(dir.c_str(), 0755);
@@ -1859,6 +1875,11 @@ void levelsTab(const char* game) {
                                "(.glevel) — «Экспорт в файл» в меню ⋯ (в «Загрузки»), «Импорт уровня…» — с этого устройства.",
                                "The editor opens in place of the launcher; play in the game: EXTRAS, PLAYER LEVELS. A level as one file "
                                "(.glevel): Export to a file in the ⋯ menu (to Downloads), Import level… from this device.");
+#elif defined(MEDECOMP_IOS)
+    std::string help = L("Редактор открывается вместо лаунчера; играть — в игре: EXTRAS, PLAYER LEVELS. Уровень одним файлом "
+                               "(.glevel) — «Экспорт в файл» в меню ⋯ (в «Файлы», папка Glassline/exports), «Импорт уровня…» — с этого устройства.",
+                               "The editor opens in place of the launcher; play in the game: EXTRAS, PLAYER LEVELS. A level as one file "
+                               "(.glevel): Export to a file in the ⋯ menu (to Files, the Glassline/exports folder), Import level… from this device.");
 #elif defined(__EMSCRIPTEN__)
     std::string help = L("Редактор открывается вместо лаунчера; играть — в игре: EXTRAS, PLAYER LEVELS.",
                                "The editor opens in place of the launcher; play in the game: EXTRAS, PLAYER LEVELS.");
@@ -2426,7 +2447,7 @@ void cloudHeaderStatus(float right, float y, float scale) {
 }
 
 const char* portDescription() {
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     return L("Порт для Mirror's Edge (iPad)", "Port for Mirror's Edge (iPad)");
 #else
     return L("PC-порт для Mirror's Edge (iPad)", "PC port for Mirror's Edge (iPad)");
@@ -2618,7 +2639,7 @@ bool runWindow(std::string* path) {
         pointsW = kWidth;
         pointsH = kHeight;
     }
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     const Uint32 kFlags = SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_ALLOW_HIGHDPI;
 #elif defined(__EMSCRIPTEN__)
     const Uint32 kFlags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI;
@@ -2649,8 +2670,12 @@ bool runWindow(std::string* path) {
         float fit = std::min(0.9f * area.w / 760, 0.9f * area.h / 680);
         scale = std::max(1.0f, std::min(scale, fit));
     }
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
 #ifdef __ANDROID__
     const float mobileDensity = port::platform::androidDensity();
+#else
+    const float mobileDensity = port::platform::iosDensity();
+#endif
     const float compact = 0.8f * std::max(1.0f, std::min(port::platform::displayScale(window, pixelW),
                                         std::min(std::max(pixelW, pixelH) / 900.0f, std::min(pixelW, pixelH) / 600.0f)));
     const float readable = std::min(0.8f * mobileDensity, std::max(pixelW, pixelH) / 780.0f);
@@ -2698,7 +2723,7 @@ bool runWindow(std::string* path) {
     ImGui::GetCurrentContext()->ConfigNavWindowingKeyPrev = 0;
     if (!loadLauncherFont()) s_russian = false;
     mcui::ApplyStyle(scale);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     {
         ImGuiStyle& style = ImGui::GetStyle();
         const float text = mcui::kTextBody * scale;
@@ -2779,7 +2804,7 @@ bool runWindow(std::string* path) {
     s_account->server = port::online::serverUrl();
     if (!port::online::token().empty()) checkAccount(port::online::token());
     else if (getenv("MEDECOMP_LAUNCHER_SIGNIN")) startSignIn(false);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
     {
         const std::string folder = port::platform::settings::get("textures_folder", "");
         if (!folder.empty()) startTextureSync(folder);
@@ -2858,7 +2883,7 @@ bool runWindow(std::string* path) {
                     port::platform::heroine::picked(kind == dialog::Png, picked);
             }
         }
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         textureFolderFrame();
 #endif
         finishDownload(buf, sizeof buf, &status, checked);
@@ -2907,7 +2932,7 @@ bool runWindow(std::string* path) {
         }
         ImGui::SetNextWindowPos(ImVec2(0, 0));
         ImGui::SetNextWindowSize(io.DisplaySize);
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         const bool fullScroll = true;
         bool fixedFooter = true;
 #else
@@ -2923,9 +2948,13 @@ bool runWindow(std::string* path) {
         float contentPadX = layout.WindowPadding.x;
         float contentPadTop = layout.WindowPadding.y;
         float contentPadBottom = fixedFooter ? 6.0f * scale : layout.WindowPadding.y;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         int insetLeft = 0, insetTop = 0, insetRight = 0, insetBottom = 0;
+#ifdef __ANDROID__
         port::platform::androidWindowInsets(&insetLeft, &insetTop, &insetRight, &insetBottom);
+#else
+        port::platform::iosWindowInsets(&insetLeft, &insetTop, &insetRight, &insetBottom);
+#endif
         const float edge = 20.0f * mobileDensity;
         contentPadX = std::max(layout.WindowPadding.x, float(std::max(insetLeft, insetRight)) + edge);
         contentPadTop = std::max(layout.WindowPadding.y, float(insetTop) + edge);
@@ -3087,7 +3116,7 @@ bool runWindow(std::string* path) {
                 ImGui::EndDisabled();
                 ImGui::SameLine();
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
                 launcherHelp(L("Файл .ipa Mirror's Edge для iPad, версия 1.1.48 или новее. Ресурсы игры порт читает из "
                                            "него: в порт они не входят. Выбранный файл копируется в папку приложения.",
                                            "The .ipa of Mirror's Edge for iPad, version 1.1.48 or newer. The port reads the game's "
@@ -3286,7 +3315,7 @@ bool runWindow(std::string* path) {
         }
         ImGui::EndDisabled();
         ImGui::SameLine();
-#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
         if (mcui::Button(L("Выход", "Quit"), mcui::ButtonKind::Default, ImVec2(120 * scale, buttonHeight))) quit = true;
 #endif
         if (fixedFooter ? stackFooter : ImGui::GetContentRegionAvail().x < 400 * scale) ImGui::NewLine();
@@ -3311,7 +3340,7 @@ bool runWindow(std::string* path) {
         if (port::platform::heroine::previewRequested()) play = true;
 #endif
         if (quit) play = false;
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(MEDECOMP_IOS)
         if (play && s_textures.stage == TextureFolder::Stage::Syncing) {
             s_playAfterTextures = true;
             play = false;
@@ -3368,7 +3397,7 @@ bool runWindow(std::string* path) {
                 settled = false;
             if (ust.stage == update::Stage::Ready && ++s_readyFrames >= 2) quit = true;
         }
-#ifndef __ANDROID__
+#if !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
         const char* hook = getenv("MEDECOMP_LAUNCHER_LEVEL");
         if (shot && hook && frames < 400 &&
             (strncmp(hook, "upload:", 7) == 0 || strncmp(hook, "unpublish:", 10) == 0 || strncmp(hook, "take:", 5) == 0)) {
