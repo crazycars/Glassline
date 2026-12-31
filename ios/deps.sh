@@ -118,8 +118,9 @@ c_link_args = ['-L$P/lib', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
 cpp_link_args = ['-L$P/lib', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
 
 [properties]
+# sys_root не указываем: meson приставил бы его к абсолютным -I из pkg-config
+# (получалось ...sdk/Users/runner/.../pixman-1); пути и так ведут в наш sysroot
 pkg_config_libdir = '$P/lib/pkgconfig'
-sys_root = '$SDK'
 
 [host_machine]
 system = 'darwin'
