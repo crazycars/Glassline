@@ -205,7 +205,7 @@ function(medecomp_gns_ios prefix done timestamp jobs)
                 -DOPENSSL_USE_STATIC_LIBS=TRUE
             INSTALL_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
                 COMMAND ${CMAKE_COMMAND} -E copy <SOURCE_DIR>/LICENSE ${prefix}/licenses/GameNetworkingSockets.txt
-                COMMAND sh -c "cd '${prefix}/lib' && libtool -static -o libmedecomp_gns_full.a libGameNetworkingSockets.a libprotobuf.a libutf8_range.a libutf8_validity.a libabsl_*.a"
+                COMMAND sh -c "cd '${prefix}/lib' && ls libGameNetworkingSockets*.a libprotobuf.a libutf8_*.a libabsl_*.a >&2 && libtool -static -o libmedecomp_gns_full.a libGameNetworkingSockets*.a libprotobuf.a libutf8_*.a libabsl_*.a"
                 COMMAND ${CMAKE_COMMAND} -E touch ${done})
     endif()
     set(out ${CMAKE_BINARY_DIR}/lib)
