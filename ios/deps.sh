@@ -93,11 +93,7 @@ autotools() {
 	local b=$A/deps-build/$name
 	rm -rf "$b" && mkdir -p "$b"
 	(cd "$b" && "$src/configure" --host=$HOSTTRIPLE --prefix="$P" --disable-shared --enable-static --with-pic "$@" \
-		&& if [ -n "${MAKEVARS:-}" ]; then
-			make -j"$JOBS" "$MAKEVARS" && make install "$MAKEVARS"
-		else
-			make -j"$JOBS" && make install
-		fi)
+		&& make -j"$JOBS" && make install)
 }
 
 cross_file() {
@@ -191,14 +187,21 @@ lib_expat() {
 lib_fontconfig() {
 	fetch https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e
 	# test/ не собирается под SDK iOS (clang 16+ строже к старому C-коду), а нам нужны только
-	# библиотеки: SUBDIRS перебивается с командной строки make (уходит и в рекурсивные make).
-	# Список выводим из самого дерева исходников — угаданный вручную не совпал с 2.15.0
-	# Без case/for внутри $( ): bash 3.2 (macOS) спотыкается о «;;» в многострочной подстановке
-	local subs
-	subs=$(cd "$SRC/fontconfig-2.15.0" && ls -d */Makefile.in | cut -d/ -f1 | grep -vx -e test -e doc | tr '\n' ' ')
-	MAKEVARS="SUBDIRS=$subs"
-	autotools fontconfig "$SRC/fontconfig-2.15.0" --disable-docs --disable-cache-build --disable-nls
-	unset MAKEVARS
+	# библиотеки. Порядок SUBDIRS берём из сгенерированного Makefile (зависимости: src раньше
+	# fc-cache и прочих утилит), убираем test/doc и перебиваем список с командной строки make
+	local b=$A/deps-build/fontconfig
+	rm -rf "$b" && mkdir -p "$b"
+	(cd "$b" && "$SRC/fontconfig-2.15.0/configure" --host=$HOSTTRIPLE --prefix="$P" \
+		--disable-shared --enable-static --with-pic --disable-docs --disable-cache-build --disable-nls \
+		&& subs=$(sed -n 's/^SUBDIRS = //p' Makefile) \
+		&& app=$(sed -n 's/^am__append_1 = //p' Makefile) \
+		&& subs=${subs/\$(am__append_1)/$app} \
+		&& out= \
+		&& for t in $subs; do
+			if [ "$t" = test ] || [ "$t" = doc ]; then continue; fi
+			out="$out $t"
+		done \
+		&& make -j"$JOBS" SUBDIRS="$out" && make install SUBDIRS="$out")
 	licenses "$SRC/fontconfig-2.15.0" fontconfig
 }
 
