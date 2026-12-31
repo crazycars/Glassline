@@ -115,7 +115,9 @@ def main():
     args = ap.parse_args()
 
     build = Path(args.build).resolve()
-    sysroot = Path(args.sysroot).resolve() if args.sysroot else build.parent / "sysroot"
+    # Симулятору — свой sysroot (ios/deps.sh iphonesimulator x86_64)
+    sysroot = (Path(args.sysroot).resolve() if args.sysroot
+               else build.parent / ("sysroot-sim" if args.sim else "sysroot"))
     name = port_name()
     exe = build / "medecomp"
     if not exe.is_file():
@@ -123,7 +125,9 @@ def main():
     if not (sysroot / "cacert.pem").is_file():
         sys.exit(f"нет {sysroot}/cacert.pem: ios/deps.sh")
 
-    out = Path(args.out) if args.out else build / f"{name.lower()}-ios-arm64-{args.version}-unsigned.ipa"
+    # Абсолютный путь: zip запускается из каталога сборки (cwd=stage), относительный промахнулся бы
+    out = (Path(args.out) if args.out else build / f"{name.lower()}-ios-arm64-{args.version}-unsigned.ipa")
+    out = out.resolve()
     stage = build / "ios-app"
     shutil.rmtree(stage, ignore_errors=True)
     app = stage / "Payload" / f"{name}.app"
