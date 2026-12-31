@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#import <AVFoundation/AVFoundation.h>
 #import <Foundation/Foundation.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -264,6 +265,16 @@ void iosStartup() {
     SDL_SetHint(SDL_HINT_IOS_HIDE_HOME_INDICATOR, "1");
     logToFile(files + "/medecomp.log");
     fontConfig(files, bundle + "/fonts", files + "/fontconfig");
+    // OpenAL Soft (CoreAudio-бэкенд) не активирует AVAudioSession, а SDL мы инициализируем без
+    // SDL_INIT_AUDIO — на устройстве AudioOutputUnitStart без активной сессии не стартует
+    // (симулятор этого не проверяет). SoloAmbient — категория по умолчанию: глушит чужой звук,
+    // уважает переключатель беззвучного режима
+    NSError* audioError = nil;
+    AVAudioSession* session = AVAudioSession.sharedInstance;
+    [session setCategory:AVAudioSessionCategorySoloAmbient mode:AVAudioSessionModeDefault options:0
+                   error:&audioError];
+    [session setActive:YES error:&audioError];
+    if (audioError) fprintf(stderr, "medecomp: аудио-сессия: %s\n", shortMessage(audioError).c_str());
     if (port::files::stat(bundle + "/cacert.pem").exists)
         setenv("SSL_CERT_FILE", (bundle + "/cacert.pem").c_str(), 0);
     if (chdir(bundle.c_str()) != 0) fprintf(stderr, "medecomp: в пакет не войти: %s\n", bundle.c_str());
