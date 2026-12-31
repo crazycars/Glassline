@@ -1,7 +1,14 @@
 #pragma once
 
 #define GL_GLES_PROTOTYPES 0
+#ifdef MEDECOMP_IOS
+// В SDK iOS каталога GLES2/ нет, а OpenGLES/ES2/gl.h — версия Apple без PFNGL*PROC-типов;
+// берём копии заголовков Khronos из SDL2 (те же, что Android/Linux получают из системы)
+#define SDL_USE_BUILTIN_OPENGL_DEFINITIONS 1
+#include <SDL_opengles2.h>
+#else
 #include <GLES2/gl2.h>
+#endif
 
 namespace port {
 namespace platform {
