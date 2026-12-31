@@ -17,6 +17,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Build tools
         run: brew install meson ninja pkg-config gperf
+      - name: c++filt shim
+        # port_stubs.py деманглирует имена через c++filt; в macOS его может не быть —
+        # заменяем обёрткой над llvm-cxxfilt из Xcode
+        run: |
+          if ! command -v c++filt > /dev/null; then
+            mkdir -p build/ios/bin
+            printf '#!/bin/sh\nexec xcrun llvm-cxxfilt "$@"\n' > build/ios/bin/c++filt
+            chmod +x build/ios/bin/c++filt
+            echo "$PWD/build/ios/bin" >> "$GITHUB_PATH"
+          fi
       - name: Cache port dependencies
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:

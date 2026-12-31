@@ -207,6 +207,19 @@ Source code, releases and the changelog: [github.com/MoonCellar-Team/Glassline](
 
 </details>
 
+<details>
+<summary><b>iPad and iPhone (sideload)</b></summary>
+
+- Native iOS/iPadOS 14 or newer, arm64, always in landscape; touch controls as on the iPad original,
+  tilt with the accelerometer, Bluetooth gamepads; the same launcher, multiplayer and level editor.
+- No App Store release: the build is an unsigned `.ipa` you sign and install with your own Apple ID
+  through Sideloadly or AltStore (a free account works, the app expires after 7 days).
+- Your `.ipa` of the game is picked in the app or put into its `game` folder from the Files app
+  (AirDrop works); exports, saves and the log live in the same shared folder.
+- Details, building and troubleshooting: [docs/ios.md](docs/ios.md).
+
+</details>
+
 ## Known limitations
 
 - You need the **iPad** version of Mirror's Edge, 1.1.48 or newer (1.1.48 and 1.1.52 are tested).
@@ -240,6 +253,8 @@ Source code, releases and the changelog: [github.com/MoonCellar-Team/Glassline](
    - Windows: `glassline-windows-x64-<version>.zip` — unpack it and run `Glassline.exe`.
      Windows 10 or 11, 64-bit.
    - Android: `glassline-android-<version>.apk` — Android 9 or newer, ARM.
+   - iPad/iPhone: `glassline-ios-arm64-<version>-unsigned.ipa` — iOS/iPadOS 14 or newer; sign and
+     install it with your Apple ID through Sideloadly or AltStore ([docs/ios.md](docs/ios.md)).
    - Steam Deck: in Desktop Mode add the AppImage to Steam with "Add a Non-Steam Game…", then start
      it from Game Mode.
 3. **Start it.** On the launcher's **Game** tab choose your `.ipa` with **Browse…**. Desktop builds also
@@ -294,6 +309,7 @@ Targets:
 ./build.sh linux      # build/release/: AppImage, tar.gz, linux/ — needs podman or docker
 ./build.sh windows    # build/release/: Windows zip — cross-compiled, needs clang, CMake, Python 3
 ./build.sh android    # build/release/: APK — downloads its own JDK, Android SDK, NDK and Gradle
+./build.sh ios        # build/release/: unsigned .ipa — on macOS with Xcode, or the iOS workflow in CI
 ./build.sh web        # build/release/web and a zip: the browser version — needs emsdk, meson, ninja
 ./build.sh all 1.0    # all three, with a version number in the names
 ./run.sh              # run the Linux build (./run.sh windows — under wine)

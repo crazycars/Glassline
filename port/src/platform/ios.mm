@@ -31,7 +31,7 @@ namespace port {
 namespace platform {
 namespace {
 
-std::atomic<int> s_pickState;  // 0 — покоя, 1 — выбор/копирование, 2 — результат готов
+std::atomic<int> s_pickState;  // 0 — покой, 1 — выбор/копирование, 2 — результат готов
 std::string s_pickResult;      // путь или закладка; «-» — отмена
 std::string s_pickDir;         // куда копировать выбранный файл
 bool s_pickFolder;             // выбирать папку (закладкой) вместо файла
