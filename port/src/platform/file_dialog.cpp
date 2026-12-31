@@ -90,7 +90,10 @@ std::string shellQuote(const std::string& s) {
     return out + "'";
 }
 
+// Только для десктопных kdialog/zenity; system() в SDK iOS объявлен как запрещённый
+#if !defined(__ANDROID__) && !defined(MEDECOMP_IOS)
 bool haveTool(const char* tool) { return system((std::string("command -v ") + tool + " >/dev/null 2>&1").c_str()) == 0; }
+#endif
 
 struct Filter {
     const char* pattern;
