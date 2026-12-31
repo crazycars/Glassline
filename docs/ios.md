@@ -17,6 +17,9 @@ install yourself with your own Apple ID.
 3. Drag the `.ipa` into Sideloadly (or AltStore), enter your Apple ID, and install.
    A free Apple ID works; the app expires after **7 days** — reinstall (Sideloadly) or
    let AltStore refresh it. With a paid developer account the build lasts a year.
+4. On iPadOS/iOS 16 and newer, turn on **Developer Mode** once: Settings → Privacy &
+   Security → Developer Mode → On (the device asks to restart). Without it a sideloaded
+   app closes right after the launch screen.
 
 ## Your copy of the game
 
