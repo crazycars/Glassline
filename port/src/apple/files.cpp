@@ -387,6 +387,12 @@ const std::string& dataDir() {
 #ifdef _WIN32
         else if (appdata && *appdata) d = std::string(appdata) + "/mirrors-edge";
 #endif
+#ifdef MEDECOMP_IOS
+        // Данные — в Documents: папка видна в приложении «Файлы» (UIFileSharingEnabled). Здесь, а не
+        // только в конструкторе ios.mm: ld-prime не сортирует инициализаторы по приоритету, и dataDir()
+        // успевают вызвать раньше него — выходил ~/.local/share/mirrors-edge
+        else if (home && *home) d = std::string(home) + "/Documents";
+#endif
         else if (xdg && *xdg == '/') d = std::string(xdg) + "/mirrors-edge";
         else if (home && *home) d = std::string(home) + "/.local/share/mirrors-edge";
         else d = "mirrors-edge";

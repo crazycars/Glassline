@@ -469,6 +469,9 @@ extern "C" int SDL_main(int argc, char** argv);
 extern "C" int SDL_UIKitRunApp(int argc, char* argv[], int (*mainFunction)(int, char**));
 
 int main(int argc, char** argv) {
+    // Приоритет конструктора ld-prime не соблюдает (порядок — порядок объектов в ссылке), поэтому
+    // окружение выставляется и здесь явно, до SDL; повторный вызов безвреден (setenv без перезаписи)
+    port::platform::dataDirBeforeMain();
     @autoreleasepool {
         return SDL_UIKitRunApp(argc, argv, SDL_main);
     }
