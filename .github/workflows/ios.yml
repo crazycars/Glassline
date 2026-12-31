@@ -19,7 +19,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Build tools
-        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install meson ninja pkg-config gperf
+        # brew на Intel-раннерах — Tier 3 и источник конфликтов link (провал прошлого запуска):
+        # meson/ninja ставит deps.sh через uvx или pip, gperf он же собирает при нужде;
+        # перечисленное ниже есть в образе runner'а
+        run: |
+          for t in cmake make perl shasum zip curl pkg-config xcrun; do
+            command -v "$t" > /dev/null || { echo "нет $t"; exit 1; }
+          done
+          command -v uvx > /dev/null || python3 -m pip --version > /dev/null || { echo "нет ни uvx, ни pip3"; exit 1; }
       - name: c++filt shim
         # port_stubs.py деманглирует имена через c++filt; в macOS его может не быть —
         # заменяем обёрткой над llvm-cxxfilt из Xcode
@@ -66,7 +73,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Build tools
-        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_UPGRADE=1 brew install meson ninja pkg-config gperf
+        # brew на Intel-раннерах — Tier 3 и источник конфликтов link (провал прошлого запуска):
+        # meson/ninja ставит deps.sh через uvx или pip, gperf он же собирает при нужде;
+        # перечисленное ниже есть в образе runner'а
+        run: |
+          for t in cmake make perl shasum zip curl pkg-config xcrun; do
+            command -v "$t" > /dev/null || { echo "нет $t"; exit 1; }
+          done
+          command -v uvx > /dev/null || python3 -m pip --version > /dev/null || { echo "нет ни uvx, ни pip3"; exit 1; }
       - name: c++filt shim
         run: |
           if ! command -v c++filt > /dev/null; then

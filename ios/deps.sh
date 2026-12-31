@@ -23,10 +23,37 @@ SRC=$A/src
 JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
 mkdir -p "$SRC" "$P/lib/pkgconfig" "$A/deps-build" "$A/bin"
 
-BREW="brew install meson ninja pkg-config gperf"
-for tool in meson ninja pkg-config gperf cmake perl; do
-	command -v "$tool" > /dev/null || { echo "нет $tool: $BREW" >&2; exit 1; }
+# brew на Intel-маках — Tier 3 и источник конфликтов link: meson/ninja берём через uvx или pip,
+# gperf при надобности собираем сами (как android/deps.sh)
+for tool in cmake make perl shasum curl xcrun; do
+	command -v "$tool" > /dev/null || { echo "нет $tool (часть Xcode/системы)" >&2; exit 1; }
 done
+if command -v uvx > /dev/null; then
+	cat > "$A/bin/meson" <<'EOF'
+#!/bin/sh
+exec uvx --from meson==1.6.1 meson "$@"
+EOF
+	cat > "$A/bin/ninja" <<'EOF'
+#!/bin/sh
+exec uvx --from ninja==1.11.1.3 ninja "$@"
+EOF
+elif python3 -m pip --version > /dev/null 2>&1; then
+	python3 -m pip install --user --quiet meson==1.6.1 ninja==1.11.1.3
+	cat > "$A/bin/meson" <<'EOF'
+#!/bin/sh
+exec python3 -m mesonbuild.meson "$@"
+EOF
+	cat > "$A/bin/ninja" <<'EOF'
+#!/bin/sh
+exec python3 -m ninja "$@"
+EOF
+else
+	echo "нет ни uvx, ни python3 -m pip: нечем поставить meson и ninja" >&2
+	exit 1
+fi
+chmod +x "$A/bin/meson" "$A/bin/ninja"
+export PATH=$A/bin:$PATH
+command -v pkg-config > /dev/null || { echo "нет pkg-config" >&2; exit 1; }
 
 # Флаги архитектуры и SDK — в переменных окружения (autotools/meson) и в cmake_lib (CMake)
 export CC="clang -arch $ARCH -isysroot $SDK $MINFLAG"
@@ -236,6 +263,18 @@ lib_cacert() {
 	cp "$ROOT/ios/cacert.pem" "$P/cacert.pem"
 }
 
+host_gperf() {
+	# fontconfig просит gperf; на runner'ах его может не быть — собираем в build/ios/host
+	[ -x "$A/host/bin/gperf" ] && return
+	command -v gperf > /dev/null && return
+	fetch https://ftp.gnu.org/pub/gnu/gperf/gperf-3.1.tar.gz 588546b945bba4b70b6a3a616e80b4ab466e3f33024a352fc2198112cdbb3ae2
+	(cd "$SRC/gperf-3.1" && env -u CC -u CXX -u AR -u RANLIB -u CFLAGS -u CXXFLAGS -u CPPFLAGS -u LDFLAGS \
+		CXX="c++" CXXFLAGS="-O2 -std=gnu++11" ./configure --prefix="$A/host" \
+		> /dev/null && make -j"$JOBS" > /dev/null && make install > /dev/null)
+}
+
+host_gperf
+export PATH=$A/host/bin:$PATH
 cross_file
 for lib in zlib libpng freetype expat fontconfig pixman cairo sdl2 openal openssl curl qrencode fonts cacert; do
 	step $lib

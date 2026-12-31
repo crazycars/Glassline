@@ -157,7 +157,7 @@ check_tools() {
 	windows|windows-check) tools=(python3 cmake make git pkg-config clang clang++) ;;
 	android) tools=(python3 cmake make git pkg-config cc c++ perl uvx) ;;
 	mac) tools=(python3 cmake make git pkg-config openssl) ;;
-	ios) tools=(python3 cmake make git pkg-config perl shasum meson ninja gperf xcrun zip) ;;
+	ios) tools=(python3 cmake make git pkg-config perl shasum xcrun zip) ;;  # meson/ninja/gperf даёт ios/deps.sh
 	web) tools=(python3 cmake make git pkg-config c++ emcc em++ emar emranlib emmake emconfigure meson ninja zip) ;;
 	esac
 	if [ "$target" = windows-check ]; then tools+=(wine wineboot wineserver gamescope); fi
