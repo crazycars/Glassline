@@ -234,13 +234,19 @@ lib_openal() {
 	fetch https://openal-soft.org/openal-releases/openal-soft-1.24.1.tar.bz2 0b9883d2e372d4ce66d37b142ab10b606a8a0ed3e873d1e070b1c878b695425a
 	# Порт перехватывает восемь функций OpenAL (port/src/audio/openal.cpp). На web это --wrap,
 	# на iOS настоящие функции переименовываются в __real_* прямо при сборке OpenAL Soft.
+	# Библиотека с 1.23 написана на C++ — определения нужны и в CXXFLAGS. alBufferDataStatic
+	# переименовывается тоже: под этим именем игра держит указатель на функцию (SharedALBuffer.cpp).
 	local ren="-DalGetProcAddress=__real_alGetProcAddress -DalcOpenDevice=__real_alcOpenDevice"
 	ren="$ren -DalGenSources=__real_alGenSources -DalSourcePlay=__real_alSourcePlay"
 	ren="$ren -DalDeleteSources=__real_alDeleteSources -DalcDestroyContext=__real_alcDestroyContext"
 	ren="$ren -DalcCloseDevice=__real_alcCloseDevice -DalcCreateContext=__real_alcCreateContext"
+	ren="$ren -DalBufferDataStatic=__real_alBufferDataStatic"
 	cmake_lib openal "$SRC/openal-soft-1.24.1" -DLIBTYPE=STATIC -DALSOFT_EXAMPLES=OFF -DALSOFT_UTILS=OFF \
 		-DALSOFT_INSTALL_EXAMPLES=OFF -DALSOFT_INSTALL_UTILS=OFF -DALSOFT_BACKEND_OBOE=OFF \
-		"-DCMAKE_C_FLAGS=$CFLAGS $ren"
+		"-DCMAKE_C_FLAGS=$CFLAGS $ren" "-DCMAKE_CXX_FLAGS=$CXXFLAGS $ren"
+	# libatomic в SDK iOS нет, а OpenAL вписывает его в Libs.private, когда тестовая сборка
+	# с -latomic проходит — при STATIC_LIBRARY-try_compile линковки в тесте нет
+	sed -i '' 's/[[:space:]]*-latomic//' "$P/lib/pkgconfig/openal.pc"
 	licenses "$SRC/openal-soft-1.24.1" openal
 }
 
