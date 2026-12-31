@@ -37,18 +37,20 @@ EOF
 #!/bin/sh
 exec uvx --from ninja==1.11.1.3 ninja "$@"
 EOF
-elif python3 -m pip --version > /dev/null 2>&1; then
-	python3 -m pip install --user --quiet meson==1.6.1 ninja==1.11.1.3
+elif python3 -m venv -h > /dev/null 2>&1; then
+	# PEP 668: системный pip brew-python'а отказывает (--externally-managed) — своё venv
+	python3 -m venv "$A/venv"
+	"$A/venv/bin/python" -m pip install --quiet --disable-pip-version-check meson==1.6.1 ninja==1.11.1.3
 	cat > "$A/bin/meson" <<'EOF'
 #!/bin/sh
-exec python3 -m mesonbuild.meson "$@"
+exec "$(dirname "$0")/../venv/bin/meson" "$@"
 EOF
 	cat > "$A/bin/ninja" <<'EOF'
 #!/bin/sh
-exec python3 -m ninja "$@"
+exec "$(dirname "$0")/../venv/bin/ninja" "$@"
 EOF
 else
-	echo "нет ни uvx, ни python3 -m pip: нечем поставить meson и ninja" >&2
+	echo "нет ни uvx, ни python3 с venv: нечем поставить meson и ninja" >&2
 	exit 1
 fi
 chmod +x "$A/bin/meson" "$A/bin/ninja"

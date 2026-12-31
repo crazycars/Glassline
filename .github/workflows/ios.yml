@@ -26,7 +26,7 @@ jobs:
           for t in cmake make perl shasum zip curl pkg-config xcrun; do
             command -v "$t" > /dev/null || { echo "нет $t"; exit 1; }
           done
-          command -v uvx > /dev/null || python3 -m pip --version > /dev/null || { echo "нет ни uvx, ни pip3"; exit 1; }
+          command -v uvx > /dev/null || python3 -m venv -h > /dev/null 2>&1 || { echo "нет ни uvx, ни python3-venv"; exit 1; }
       - name: c++filt shim
         # port_stubs.py деманглирует имена через c++filt; в macOS его может не быть —
         # заменяем обёрткой над llvm-cxxfilt из Xcode
@@ -80,7 +80,7 @@ jobs:
           for t in cmake make perl shasum zip curl pkg-config xcrun; do
             command -v "$t" > /dev/null || { echo "нет $t"; exit 1; }
           done
-          command -v uvx > /dev/null || python3 -m pip --version > /dev/null || { echo "нет ни uvx, ни pip3"; exit 1; }
+          command -v uvx > /dev/null || python3 -m venv -h > /dev/null 2>&1 || { echo "нет ни uvx, ни python3-venv"; exit 1; }
       - name: c++filt shim
         run: |
           if ! command -v c++filt > /dev/null; then
