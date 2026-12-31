@@ -193,7 +193,7 @@ lib_fontconfig() {
 	rm -rf "$b" && mkdir -p "$b"
 	(cd "$b" && "$SRC/fontconfig-2.15.0/configure" --host=$HOSTTRIPLE --prefix="$P" \
 		--disable-shared --enable-static --with-pic --disable-docs --disable-cache-build --disable-nls \
-		&& subs=$(sed -n 's/^SUBDIRS = //p' Makefile) \
+		&& subs=$(awk '/^SUBDIRS = /{s=$0; while(s ~ /\\$/){s=substr(s,1,length(s)-1); if((getline n)>0) s=s" "n; else break} sub(/^SUBDIRS = /,"",s); print s; exit}' Makefile) \
 		&& app=$(sed -n 's/^am__append_1 = //p' Makefile) \
 		&& subs=${subs/\$(am__append_1)/$app} \
 		&& out= \
