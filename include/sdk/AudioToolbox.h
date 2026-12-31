@@ -1,5 +1,7 @@
 #pragma once
 
+#include "port/apple_rename.h"
+
 extern "C" {
 
 struct OpaqueAudioQueue;

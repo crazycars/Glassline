@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 
+#include "port/apple_rename.h"
 #include "port/files.h"
 #include "runtime/midp/ReferenceCountedHardReference.h"
 #include "runtime/midp/String.h"

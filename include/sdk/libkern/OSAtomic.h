@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "port/apple_rename.h"
+
 extern "C" int32_t OSAtomicAdd32(int32_t amount, volatile int32_t* value);
 
 inline int32_t OSAtomicIncrement32(volatile int32_t* value) { return OSAtomicAdd32(1, value); }

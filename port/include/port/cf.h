@@ -3,6 +3,8 @@
 #include <atomic>
 #include <string>
 
+#include "port/apple_rename.h"
+
 namespace port {
 namespace cf {
 

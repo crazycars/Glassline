@@ -6,6 +6,7 @@
 #include <map>
 #include <string>
 
+#include "port/apple_rename.h"
 #include "port/cf.h"
 
 namespace port {

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "port/apple_rename.h"
+
 class NSAutoreleasePool {
 public:
     static NSAutoreleasePool* alloc();

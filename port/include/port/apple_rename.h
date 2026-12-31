@@ -1,0 +1,109 @@
+#pragma once
+
+// На iOS в образе приложения живут настоящие Objective-C/Foundation/CoreFoundation/
+// AudioToolbox: их используют ios.mm и статически слинкованный SDL2, а компилятор
+// генерирует для настоящего ObjC-кода вызовы objc_msgSend, sel_registerName,
+// objc_enumerationMutation. Одноимённые символы эмулированного слоя Apple
+// (port/src/apple, port/src/audio/audiotoolbox.cpp) затенили бы их внутри исполняемого
+// файла — поэтому под iOS экспорт эмуляции переименовывается. Макросы действуют только
+// на исходные токены наших файлов; сгенерированные компилятором обращения к настоящим
+// библиотекам они не затрагивают. Заголовки ios.mm этот файл не включают.
+#ifdef MEDECOMP_IOS
+
+// Objective-C runtime
+#define objc_msgSend medecomp_objc_msgSend
+#define objc_msgSend_stret medecomp_objc_msgSend_stret
+#define objc_enumerationMutation medecomp_objc_enumerationMutation
+#define sel_registerName medecomp_sel_registerName
+#define NSClassFromString medecomp_NSClassFromString
+#define NSLog medecomp_NSLog
+
+// CoreFoundation: функции
+#define CFArrayGetCount medecomp_CFArrayGetCount
+#define CFArrayGetValueAtIndex medecomp_CFArrayGetValueAtIndex
+#define CFBundleCopyBundleLocalizations medecomp_CFBundleCopyBundleLocalizations
+#define CFBundleCopyBundleURL medecomp_CFBundleCopyBundleURL
+#define CFBundleCopyResourceURL medecomp_CFBundleCopyResourceURL
+#define CFBundleGetMainBundle medecomp_CFBundleGetMainBundle
+#define CFBundleGetValueForInfoDictionaryKey medecomp_CFBundleGetValueForInfoDictionaryKey
+#define CFLocaleCopyCurrent medecomp_CFLocaleCopyCurrent
+#define CFLocaleCopyPreferredLanguages medecomp_CFLocaleCopyPreferredLanguages
+#define CFLocaleGetValue medecomp_CFLocaleGetValue
+#define CFRelease medecomp_CFRelease
+#define CFRetain medecomp_CFRetain
+#define CFShow medecomp_CFShow
+#define CFStringAppend medecomp_CFStringAppend
+#define CFStringAppendCString medecomp_CFStringAppendCString
+#define CFStringAppendFormat medecomp_CFStringAppendFormat
+#define CFStringCompare medecomp_CFStringCompare
+#define CFStringCompareWithOptions medecomp_CFStringCompareWithOptions
+#define CFStringCreateCopy medecomp_CFStringCreateCopy
+#define CFStringCreateMutable medecomp_CFStringCreateMutable
+#define CFStringCreateWithBytes medecomp_CFStringCreateWithBytes
+#define CFStringCreateWithCString medecomp_CFStringCreateWithCString
+#define CFStringCreateWithCStringNoCopy medecomp_CFStringCreateWithCStringNoCopy
+#define CFStringCreateWithFormat medecomp_CFStringCreateWithFormat
+#define CFStringCreateWithFormatAndArguments medecomp_CFStringCreateWithFormatAndArguments
+#define CFStringCreateWithSubstring medecomp_CFStringCreateWithSubstring
+#define CFStringDelete medecomp_CFStringDelete
+#define CFStringFind medecomp_CFStringFind
+#define CFStringGetBytes medecomp_CFStringGetBytes
+#define CFStringGetCString medecomp_CFStringGetCString
+#define CFStringGetCStringPtr medecomp_CFStringGetCStringPtr
+#define CFStringGetCharacterAtIndex medecomp_CFStringGetCharacterAtIndex
+#define CFStringGetCharacterFromInlineBuffer medecomp_CFStringGetCharacterFromInlineBuffer
+#define CFStringGetCharactersPtr medecomp_CFStringGetCharactersPtr
+#define CFStringGetIntValue medecomp_CFStringGetIntValue
+#define CFStringGetLength medecomp_CFStringGetLength
+#define CFStringGetSystemEncoding medecomp_CFStringGetSystemEncoding
+#define CFStringUppercase medecomp_CFStringUppercase
+#define CFURLCreateCopyAppendingPathComponent medecomp_CFURLCreateCopyAppendingPathComponent
+#define CFURLCreateCopyDeletingLastPathComponent medecomp_CFURLCreateCopyDeletingLastPathComponent
+#define CFURLGetFileSystemRepresentation medecomp_CFURLGetFileSystemRepresentation
+
+// CoreFoundation: данные
+#define __CFConstantStringClassReference medecomp___CFConstantStringClassReference
+#define kCFAllocatorDefault medecomp_kCFAllocatorDefault
+#define kCFAllocatorNull medecomp_kCFAllocatorNull
+#define kCFBundleVersionKey medecomp_kCFBundleVersionKey
+#define kCFLocaleLanguageCode medecomp_kCFLocaleLanguageCode
+#define kCFNotFound medecomp_kCFNotFound
+#define kCFRunLoopCommonModes medecomp_kCFRunLoopCommonModes
+#define NSFileSystemFreeSize medecomp_NSFileSystemFreeSize
+
+// libkern
+#define OSAtomicAdd32 medecomp_OSAtomicAdd32
+#define OSAtomicDecrement32 medecomp_OSAtomicDecrement32
+#define OSAtomicIncrement32 medecomp_OSAtomicIncrement32
+
+// AudioToolbox: статический SDL2 (coreaudio) зовёт настоящие AudioQueue/AudioFile
+#define AudioFileClose medecomp_AudioFileClose
+#define AudioFileGetProperty medecomp_AudioFileGetProperty
+#define AudioFileGetPropertyInfo medecomp_AudioFileGetPropertyInfo
+#define AudioFileOpenURL medecomp_AudioFileOpenURL
+#define AudioFileReadBytes medecomp_AudioFileReadBytes
+#define AudioFileReadPackets medecomp_AudioFileReadPackets
+#define AudioQueueAddPropertyListener medecomp_AudioQueueAddPropertyListener
+#define AudioQueueAllocateBufferWithPacketDescriptions medecomp_AudioQueueAllocateBufferWithPacketDescriptions
+#define AudioQueueCreateTimeline medecomp_AudioQueueCreateTimeline
+#define AudioQueueDispose medecomp_AudioQueueDispose
+#define AudioQueueDisposeTimeline medecomp_AudioQueueDisposeTimeline
+#define AudioQueueEnqueueBuffer medecomp_AudioQueueEnqueueBuffer
+#define AudioQueueFlush medecomp_AudioQueueFlush
+#define AudioQueueFreeBuffer medecomp_AudioQueueFreeBuffer
+#define AudioQueueGetCurrentTime medecomp_AudioQueueGetCurrentTime
+#define AudioQueueGetParameter medecomp_AudioQueueGetParameter
+#define AudioQueueGetProperty medecomp_AudioQueueGetProperty
+#define AudioQueueNewOutput medecomp_AudioQueueNewOutput
+#define AudioQueuePause medecomp_AudioQueuePause
+#define AudioQueuePrime medecomp_AudioQueuePrime
+#define AudioQueueRemovePropertyListener medecomp_AudioQueueRemovePropertyListener
+#define AudioQueueSetParameter medecomp_AudioQueueSetParameter
+#define AudioQueueSetProperty medecomp_AudioQueueSetProperty
+#define AudioQueueStart medecomp_AudioQueueStart
+#define AudioQueueStop medecomp_AudioQueueStop
+#define AudioSessionGetProperty medecomp_AudioSessionGetProperty
+#define AudioSessionSetActive medecomp_AudioSessionSetActive
+#define AudioSessionSetProperty medecomp_AudioSessionSetProperty
+
+#endif  // MEDECOMP_IOS
