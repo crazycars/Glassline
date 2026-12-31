@@ -24,8 +24,6 @@ file(GLOB_RECURSE PORT_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src
 if(MEDECOMP_IOS)
     enable_language(OBJCXX)
     list(APPEND PORT_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ios.mm)
-    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ios.mm
-        PROPERTIES COMPILE_OPTIONS -fobjc-arc)
 endif()
 
 set(ARCH_FLAGS)
@@ -84,6 +82,12 @@ if(MEDECOMP_DEPENDS)
     add_dependencies(medecomp_game ${MEDECOMP_DEPENDS})
 endif()
 set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS -O2)
+if(MEDECOMP_IOS)
+    # После общего -O2: свойство COMPILE_OPTIONS одно, ARC обязателен —
+    # ObjC-указатели живут в C++-контейнерах (vector<Entry> и т.п.)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/src/platform/ios.mm
+        PROPERTIES COMPILE_OPTIONS "-O2;-fobjc-arc")
+endif()
 set_target_properties(medecomp_game PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 target_include_directories(medecomp_game PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${ROOT}/include)
 if(WIN32)
