@@ -49,7 +49,13 @@ macro(medecomp_pkg module)
     string(MAKE_C_IDENTIFIER "${module}" _id)
     pkg_check_modules(PKG_${_id} REQUIRED ${module})
     if(ANDROID OR EMSCRIPTEN OR MEDECOMP_IOS)
-        list(APPEND MEDECOMP_LINK_FLAGS ${PKG_${_id}_STATIC_LDFLAGS})
+        set(_static ${PKG_${_id}_STATIC_LDFLAGS})
+        if(MEDECOMP_IOS)
+            # OpenAL Soft вписывает atomic в Libs.private, когда тестовая сборка с -latomic проходит —
+            # при CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY линковки в тесте нет, а libatomic в SDK iOS нет
+            list(FILTER _static EXCLUDE REGEX "^-latomic$")
+        endif()
+        list(APPEND MEDECOMP_LINK_FLAGS ${_static})
     else()
         list(APPEND MEDECOMP_LINK_FLAGS ${PKG_${_id}_LDFLAGS})
     endif()
@@ -67,9 +73,10 @@ if(MEDECOMP_IOS)
     # Everything is linked statically (dlopen of outside libraries is not allowed on iOS),
     # so the frameworks SDL2, OpenAL Soft and the port itself need go on the link line —
     # both for the real link and for the port_stubs.py probe (it reuses MEDECOMP_LINK_FLAGS).
+    # Одним элементом через -Wl: target_link_libraries превратил бы голое «UIKit» в -lUIKit
     foreach(_fw UIKit Foundation CoreGraphics QuartzCore OpenGLES AudioToolbox CoreAudio
                 AVFoundation CoreMotion GameController Security CoreFoundation UniformTypeIdentifiers)
-        list(APPEND MEDECOMP_LINK_FLAGS -framework ${_fw})
+        list(APPEND MEDECOMP_LINK_FLAGS -Wl,-framework,${_fw})
     endforeach()
     list(APPEND MEDECOMP_LINK_FLAGS -ObjC)
 endif()
