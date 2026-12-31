@@ -136,11 +136,13 @@ jobs:
           UDID=$(xcrun simctl list devices available --json | python3 -I -c '
           import json, sys
           data = json.load(sys.stdin)
-          for runtime, devices in data["devices"].items():
-              for d in devices:
-                  if "iPad" in d["name"] and d.get("isAvailable"):
-                      print(d["udid"]); sys.exit(0)
-          sys.exit("нет доступного iPad-симулятора")')
+          pads = [(runtime, d) for runtime, devices in data["devices"].items()
+                  for d in devices if "iPad" in d["name"] and d.get("isAvailable")]
+          if not pads:
+              sys.exit("нет доступного iPad-симулятора")
+          # Рантайм сборки (SDK 18.5) первым делом, затем прочие iOS 18, затем новее
+          pads.sort(key=lambda p: (0 if "iOS-18-5" in p[0] else 1 if "iOS-18-" in p[0] else 2, p[1]["name"]))
+          print(pads[0][1]["udid"])')
           echo "iPad-симулятор: $UDID"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
@@ -149,8 +151,10 @@ jobs:
           sleep 30
           mkdir -p build/ios/sim-out
           xcrun simctl io "$UDID" screenshot build/ios/sim-out/launcher.png || true
+          if pgrep -x Glassline > /dev/null; then echo "Glassline: процесс жив"; else echo "Glassline: процесса нет (упал или не стартовал)"; fi
           DATA=$(xcrun simctl get_app_container "$UDID" space.mooncellar.rooftops data || true)
           [ -n "$DATA" ] && cp "$DATA/Documents/medecomp.log" build/ios/sim-out/ 2> /dev/null || true
+          cp "$HOME"/Library/Logs/DiagnosticReports/Glassline* build/ios/sim-out/ 2> /dev/null || true
           xcrun simctl spawn "$UDID" log show --last 3m --style compact \
             --predicate 'processImagePath endswith "Glassline"' > build/ios/sim-out/console.log 2>&1 || true
           ls -la build/ios/sim-out/
