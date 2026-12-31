@@ -111,8 +111,9 @@ strip = '$STRIP'
 pkg-config = ['pkg-config', '--static']
 
 [built-in options]
-c_args = ['-fPIC', '-I$P/include']
-cpp_args = ['-fPIC', '-I$P/include']
+# freetype2 кладёт заголовки в include/freetype2 — meson'ов get_define-тест cairo их иначе не видит
+c_args = ['-fPIC', '-I$P/include', '-I$P/include/freetype2']
+cpp_args = ['-fPIC', '-I$P/include', '-I$P/include/freetype2']
 c_link_args = ['-L$P/lib', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
 cpp_link_args = ['-L$P/lib', '-arch', '$ARCH', '-isysroot', '$SDK', '$MINFLAG']
 

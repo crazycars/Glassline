@@ -42,6 +42,7 @@ jobs:
         with:
           path: build/ios/sysroot
           key: ios-sysroot-${{ hashFiles('ios/deps.sh', 'ios/cacert.pem') }}
+          save-always: true
       - name: Cache bundled libraries
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
@@ -53,6 +54,7 @@ jobs:
             build/ios/port/ffmpeg-build
           key: ios-ext-${{ hashFiles('port/src/net/gns.cmake', 'port/src/audio/ffmpeg.cmake') }}
           restore-keys: ios-ext-
+          save-always: true
       - name: Build
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -94,6 +96,7 @@ jobs:
         with:
           path: build/ios/sysroot-sim
           key: ios-sim-sysroot-x86_64-${{ hashFiles('ios/deps.sh', 'ios/cacert.pem') }}
+          save-always: true
       - name: Cache simulator bundled libraries
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830  # v4.3.0
         with:
@@ -105,6 +108,7 @@ jobs:
             build/ios/sim-port/ffmpeg-build
           key: ios-sim-ext-x86_64-${{ hashFiles('port/src/net/gns.cmake', 'port/src/audio/ffmpeg.cmake') }}
           restore-keys: ios-sim-ext-x86_64-
+          save-always: true
       - name: Build for simulator
         run: |
           ios/deps.sh iphonesimulator x86_64
