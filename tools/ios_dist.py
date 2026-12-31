@@ -40,7 +40,7 @@ ICONS = [
     ("Icon-App-76x76@1x.png", "76x76", "1x", "ipad", 76),
     ("Icon-App-76x76@2x.png", "76x76", "2x", "ipad", 152),
     ("Icon-App-83.5x83.5@2x.png", "83.5x83.5", "2x", "ipad", 167),
-    ("ItunesArtwork@2x.png", "1024x1024", "1x", "ios-marketing", 1024),
+    ("Icon-1024.png", "1024x1024", "1x", "ios-marketing", 1024),
 ]
 
 
@@ -162,16 +162,17 @@ def main():
     with open(info, "wb") as f:
         plistlib.dump(data, f)
 
+    # Ad-hoc подпись: Mach-O должен быть валидным до переподписи в Sideloadly/AltStore;
+    # симулятору на Intel она не нужна, но arm64-хост без неё приложение не запустил бы
+    run("xcrun", "codesign", "--force", "--sign", "-", "--timestamp=none", app)
+
     status = build / "gen/port-status.json"
     if args.sim:
-        # Симулятор принимает неподписанные .app; каталог оставляем на месте для simctl install
+        # Каталог .app остаётся на месте для simctl install
         if status.is_file():
             shutil.copy2(status, build / "port-status.json")
-        print(f"-> {app} (симулятор, без подписи)")
+        print(f"-> {app} (симулятор)")
         return
-
-    # Ad-hoc подпись, чтобы Mach-O был валидным до переподписи в Sideloadly/AltStore
-    run("xcrun", "codesign", "--force", "--sign", "-", "--timestamp=none", app)
 
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
