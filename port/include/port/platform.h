@@ -6,7 +6,7 @@
 
 struct SDL_Window;
 
-#if defined(__ANDROID__) || defined(__EMSCRIPTEN__)
+#if defined(__ANDROID__) || defined(__EMSCRIPTEN__) || defined(MEDECOMP_IOS)
 #define MEDECOMP_ONE_PROCESS 1
 #endif
 
@@ -149,6 +149,16 @@ std::string androidPickFolder();
 std::string androidSyncTextures(const std::string& treeUri, const std::string& dir);
 void androidRestart();
 std::string androidSaveToDownloads(const std::string& path, const std::string& name, const char* mime);
+#endif
+#ifdef MEDECOMP_IOS
+void iosStartup();
+int iosDisplayRotation();
+void iosWindowInsets(int* left, int* top, int* right, int* bottom);
+float iosDensity();
+std::string iosPickFile(const std::string& dir, const char* mime);
+std::string iosPickFolder();
+std::string iosSyncTextures(const std::string& bookmark, const std::string& dir);
+void iosShareFile(const std::string& path, const std::string& name);
 #endif
 #ifdef MEDECOMP_ONE_PROCESS
 bool takeEditorRequest(std::string* id);

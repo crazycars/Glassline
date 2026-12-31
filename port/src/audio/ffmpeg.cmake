@@ -34,6 +34,19 @@ elseif(ANDROID)
                 --cxx=${_cxx} --ar=${_ar} --ranlib=${_ranlib} --nm=${_nm}
                 --strip=${_strip} --extra-cflags=--target=${CMAKE_C_COMPILER_TARGET}
                 --extra-ldflags=--target=${CMAKE_C_COMPILER_TARGET} --enable-pic --disable-asm)
+elseif(MEDECOMP_IOS)
+    medecomp_nospace(_ar ${CMAKE_AR})
+    medecomp_nospace(_ranlib ${CMAKE_RANLIB})
+    medecomp_nospace(_nm ${CMAKE_NM})
+    medecomp_nospace(_sysroot ${CMAKE_OSX_SYSROOT})
+    set(_iosmin ${CMAKE_OSX_DEPLOYMENT_TARGET})
+    set(_target --enable-cross-compile --target-os=darwin --arch=aarch64 --cc=${_cc}
+                --cxx=${_cxx} --ar=${_ar} --ranlib=${_ranlib} --nm=${_nm} --sysroot=${_sysroot}
+                "--extra-cflags=-arch arm64 -isysroot ${_sysroot} -miphoneos-version-min=${_iosmin}"
+                "--extra-cxxflags=-arch arm64 -isysroot ${_sysroot} -miphoneos-version-min=${_iosmin}"
+                "--extra-ldflags=-arch arm64 -isysroot ${_sysroot} -miphoneos-version-min=${_iosmin}"
+                --enable-pic --disable-asm --disable-inline-asm)
+    set(_linkage --enable-static --disable-shared)
 elseif(EMSCRIPTEN)
     medecomp_nospace(_ar ${CMAKE_AR})
     medecomp_nospace(_ranlib ${CMAKE_RANLIB})
@@ -63,7 +76,7 @@ foreach(_lib ${MEDECOMP_FFMPEG_LIBS})
     string(REGEX REPLACE "\\..*" "" _name ${_lib})
     if(WIN32)
         list(APPEND _byproducts ${MEDECOMP_FFMPEG_PREFIX}/lib/lib${_name}.dll.a)
-    elseif(EMSCRIPTEN)
+    elseif(EMSCRIPTEN OR MEDECOMP_IOS)
         list(APPEND _byproducts ${MEDECOMP_FFMPEG_PREFIX}/lib/lib${_name}.a)
     else()
         list(APPEND _byproducts ${MEDECOMP_FFMPEG_PREFIX}/lib/lib${_name}.so)
@@ -95,7 +108,7 @@ set(_link -L${MEDECOMP_FFMPEG_PREFIX}/lib)
 foreach(_lib ${MEDECOMP_FFMPEG_LIBS})
     string(REGEX REPLACE "\\..*" "" _name ${_lib})
     string(REGEX REPLACE "\\." ".so." _file ${_lib})
-    if(WIN32 OR ANDROID OR EMSCRIPTEN)
+    if(WIN32 OR ANDROID OR EMSCRIPTEN OR MEDECOMP_IOS)
         list(APPEND _link -l${_name})
     else()
         list(APPEND _link -l:lib${_file})
@@ -111,6 +124,14 @@ if(ANDROID)
     endforeach()
     add_custom_target(medecomp_ffmpeg_libs ALL
         COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib ${_copy}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MEDECOMP_FFMPEG_PREFIX}/LICENSE.txt
+                ${CMAKE_BINARY_DIR}/lib/FFmpeg-LICENSE.txt
+        VERBATIM)
+    add_dependencies(medecomp_ffmpeg_libs medecomp_ffmpeg)
+elseif(MEDECOMP_IOS)
+    # Статические библиотеки остаются на месте; для пакета нужна только лицензия
+    add_custom_target(medecomp_ffmpeg_libs ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/lib
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MEDECOMP_FFMPEG_PREFIX}/LICENSE.txt
                 ${CMAKE_BINARY_DIR}/lib/FFmpeg-LICENSE.txt
         VERBATIM)

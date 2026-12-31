@@ -3,7 +3,7 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
 usage() {
-	echo "./build.sh [--check] [linux|windows|windows-check|android|mac|web|all] [номер] — например: ./build.sh windows или ./build.sh all 1.0" >&2
+	echo "./build.sh [--check] [linux|windows|windows-check|android|mac|ios|web|all] [номер] — например: ./build.sh windows или ./build.sh all 1.0" >&2
 	exit 1
 }
 
@@ -12,7 +12,7 @@ if [ "${1:-}" = --check ]; then CHECK_ONLY=1; shift; fi
 [ "$#" -le 2 ] || usage
 TARGET=${1:-linux}
 NUMBER=${2:-}
-case "$TARGET" in linux | windows | windows-check | android | mac | web | all) ;; *) usage ;; esac
+case "$TARGET" in linux | windows | windows-check | android | mac | ios | web | all) ;; *) usage ;; esac
 [ -z "$NUMBER" ] || [[ "$NUMBER" =~ ^[0-9A-Za-z._-]+$ ]] || { echo "номер — буквы, цифры, «.», «_», «-»: $NUMBER" >&2; exit 1; }
 LABEL=${NUMBER:-dev}
 SUFFIX=${NUMBER:+-$NUMBER}
@@ -21,7 +21,7 @@ OUT=build/release
 NAME=$(sed -n 's/^#define MEDECOMP_PORT_NAME "\(.*\)"$/\1/p' port/include/port/brand.h)
 [ -n "$NAME" ] || { echo "нет MEDECOMP_PORT_NAME в port/include/port/brand.h" >&2; exit 1; }
 FILE=$(echo "$NAME" | tr 'A-Z' 'a-z')
-JOBS=$(nproc 2>/dev/null || echo 4)
+JOBS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 build() {
 	cmake --build "$1" -j"$JOBS" || { echo "сборка не прошла — ещё раз (загрузки рвутся)" >&2; cmake --build "$1" -j"$JOBS"; }
@@ -108,6 +108,25 @@ mac() {
 	done
 }
 
+ios() {
+	local dir=build/ios/port
+	echo "== iOS ($LABEL)"
+	[ "$(uname -s)" = Darwin ] || { echo "сборка под iOS идёт на macOS или в CI (.github/workflows/ios.yml)" >&2; exit 1; }
+	[ -n "$(xcrun --sdk iphoneos --show-sdk-path 2> /dev/null)" ] ||
+		{ echo "нет SDK iphoneos: нужен Xcode (xcode-select -s /Applications/Xcode.app/Contents/Developer)" >&2; exit 1; }
+	ios/deps.sh
+	python3 -I tools/cmake_cache.py port "$dir" --sysroot "$PWD/build/ios/sysroot"
+	export PKG_CONFIG_LIBDIR=$PWD/build/ios/sysroot/lib/pkgconfig:$PWD/build/ios/sysroot/share/pkgconfig
+	unset PKG_CONFIG_PATH
+	cmake -S port -B "$dir" "-DCMAKE_TOOLCHAIN_FILE=$PWD/port/cmake/ios.cmake" \
+		"-DMEDECOMP_VERSION=$LABEL" > /dev/null
+	build "$dir"
+	[ -f "$dir/medecomp" ] || { echo "нет $dir/medecomp — сборка под iOS не прошла" >&2; exit 1; }
+	rm -f "$OUT"/*-ios-arm64*.ipa
+	python3 -I tools/ios_dist.py --build "$dir" --version "$LABEL" --out "$OUT/$FILE-ios-arm64$SUFFIX-unsigned.ipa"
+	echo "-> $OUT/$FILE-ios-arm64$SUFFIX-unsigned.ipa (не подписан: Sideloadly/AltStore)"
+}
+
 web() {
 	local dir=$OUT/web-build
 	echo "== Браузер ($LABEL)"
@@ -138,6 +157,7 @@ check_tools() {
 	windows|windows-check) tools=(python3 cmake make git pkg-config clang clang++) ;;
 	android) tools=(python3 cmake make git pkg-config cc c++ perl uvx) ;;
 	mac) tools=(python3 cmake make git pkg-config openssl) ;;
+	ios) tools=(python3 cmake make git pkg-config perl shasum meson ninja gperf xcrun zip) ;;
 	web) tools=(python3 cmake make git pkg-config c++ emcc em++ emar emranlib emmake emconfigure meson ninja zip) ;;
 	esac
 	if [ "$target" = windows-check ]; then tools+=(wine wineboot wineserver gamescope); fi
@@ -178,6 +198,8 @@ build_target() {
 	fi
 	if [ "${#MISSING[@]}" != 0 ]; then echo "$target: не хватает: ${MISSING[*]}" >&2; fi
 	[ "$target" != linux ] || return 1
+	# iOS собирается только на macOS: контейнер не поможет
+	[ "$target" != ios ] || return 1
 	args=("$target")
 	[ -z "$NUMBER" ] || args+=("$NUMBER")
 	PORT_DISTROBOX=${MEDECOMP_DISTROBOX:-${PORT_DISTROBOX:-}} distrobox_build "$CHECK_ONLY" \

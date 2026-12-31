@@ -1,3 +1,10 @@
 if(CMAKE_DL_LIBS)
     list(APPEND MEDECOMP_LINK_FLAGS -l${CMAKE_DL_LIBS})
 endif()
+if(MEDECOMP_IOS)
+    # На iOS dlopen внешних библиотек запрещён: curl и qrencode линкуются статически,
+    # их загрузчики в http.cpp/account.cpp идут напрямую (MEDECOMP_IOS)
+    medecomp_pkg(libcurl)
+    list(APPEND MEDECOMP_LINK_FLAGS -lqrencode)
+    list(APPEND MEDECOMP_INCLUDE_DIRS ${MEDECOMP_IOS_SYSROOT}/include)
+endif()

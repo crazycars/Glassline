@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Собрать Glassline.app и упаковать неподписанный .ipa: ios_dist.py --build build/ios/port.
+
+Запускается на macOS: нужны ibtool, actool, sips и codesign из Xcode (xcrun).
+Подпись и установка — на стороне пользователя (Sideloadly/AltStore); подробности в docs/ios.md.
+"""
+
+import argparse
+import json
+import plistlib
+import re
+import shutil
+import string
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BUNDLE_ID = "space.mooncellar.rooftops"
+MIN_OS = "14.0"
+
+# (имя файла, pt-размер, scale, idiom) — обычный набор iPhone+iPad; источник app-icon-512.png
+ICONS = [
+    ("Icon-App-20x20@1x.png", "20x20", "1x", "ipad", 20),
+    ("Icon-App-20x20@2x.png", "20x20", "2x", "iphone", 40),
+    ("Icon-App-20x20@2x.png", "20x20", "2x", "ipad", 40),
+    ("Icon-App-20x20@3x.png", "20x20", "3x", "iphone", 60),
+    ("Icon-App-29x29@1x.png", "29x29", "1x", "iphone", 29),
+    ("Icon-App-29x29@1x.png", "29x29", "1x", "ipad", 29),
+    ("Icon-App-29x29@2x.png", "29x29", "2x", "iphone", 58),
+    ("Icon-App-29x29@2x.png", "29x29", "2x", "ipad", 58),
+    ("Icon-App-29x29@3x.png", "29x29", "3x", "iphone", 87),
+    ("Icon-App-40x40@1x.png", "40x40", "1x", "ipad", 40),
+    ("Icon-App-40x40@2x.png", "40x40", "2x", "iphone", 80),
+    ("Icon-App-40x40@2x.png", "40x40", "2x", "ipad", 80),
+    ("Icon-App-40x40@3x.png", "40x40", "3x", "iphone", 120),
+    ("Icon-App-60x60@2x.png", "60x60", "2x", "iphone", 120),
+    ("Icon-App-60x60@3x.png", "60x60", "3x", "iphone", 180),
+    ("Icon-App-76x76@1x.png", "76x76", "1x", "ipad", 76),
+    ("Icon-App-76x76@2x.png", "76x76", "2x", "ipad", 152),
+    ("Icon-App-83.5x83.5@2x.png", "83.5x83.5", "2x", "ipad", 167),
+    ("ItunesArtwork@2x.png", "1024x1024", "1x", "ios-marketing", 1024),
+]
+
+
+def run(*args, **kwargs):
+    print("+", " ".join(str(a) for a in args), flush=True)
+    subprocess.run([str(a) for a in args], check=True, **kwargs)
+
+
+def port_name():
+    text = (ROOT / "port/include/port/brand.h").read_text(encoding="utf-8")
+    m = re.search(r'#define MEDECOMP_PORT_NAME "(.+)"', text)
+    if not m:
+        sys.exit("нет MEDECOMP_PORT_NAME в port/include/port/brand.h")
+    return m.group(1)
+
+
+def flatten(src, work):
+    """Иконка приложения не должна содержать альфа-канал: png → jpeg → png (sips)."""
+    jpg = work / "icon.jpg"
+    out = work / "icon-flat.png"
+    run("sips", "-s", "format", "jpeg", "-s", "formatOptions", "best", src, "--out", jpg,
+        stdout=subprocess.DEVNULL)
+    run("sips", "-s", "format", "png", jpg, "--out", out, stdout=subprocess.DEVNULL)
+    return out
+
+
+def make_icons(source, assets):
+    appicon = assets / "AppIcon.appiconset"
+    appicon.mkdir(parents=True)
+    flat = flatten(source, assets.parent)
+    images = []
+    for name, size, scale, idiom, px in ICONS:
+        dst = appicon / name
+        if not dst.exists():
+            run("sips", "-z", px, px, flat, "--out", dst, stdout=subprocess.DEVNULL)
+        images.append({"size": size, "idiom": idiom, "filename": name, "scale": scale})
+    (appicon / "Contents.json").write_text(
+        json.dumps({"images": images, "info": {"version": 1, "author": "glassline"}}, indent=2),
+        encoding="utf-8")
+
+
+def resources(app, sysroot, build):
+    branding = app / "branding"
+    shutil.copytree(ROOT / "port/branding", branding, dirs_exist_ok=True)
+    for junk in ("README.md", "app-icon.ico"):
+        (branding / junk).unlink(missing_ok=True)
+    config = app / "config"
+    shutil.copytree(ROOT / "config/achievements", config / "achievements", dirs_exist_ok=True)
+    for name in ("string_overrides.tsv", "strings_ru.tsv"):
+        shutil.copy2(ROOT / "config" / name, config / name)
+    fonts = app / "fonts"
+    fonts.mkdir(exist_ok=True)
+    for ttf in sorted((sysroot / "share/fonts").glob("*")):
+        shutil.copy2(ttf, fonts / ttf.name)
+    shutil.copy2(sysroot / "cacert.pem", app / "cacert.pem")
+    licenses = app / "licenses"
+    if (sysroot / "licenses").is_dir():
+        shutil.copytree(sysroot / "licenses", licenses, dirs_exist_ok=True)
+    for text in sorted((build / "lib").glob("*-LICENSE.txt")):
+        licenses.mkdir(exist_ok=True)
+        shutil.copy2(text, licenses / text.name)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--build", required=True, help="каталог cmake-сборки (build/ios/port)")
+    ap.add_argument("--sysroot", help="sysroot зависимостей (по умолчанию build/ios/sysroot)")
+    ap.add_argument("--version", default="dev")
+    ap.add_argument("--out", help="куда положить .ipa (по умолчанию рядом со сборкой)")
+    args = ap.parse_args()
+
+    build = Path(args.build).resolve()
+    sysroot = Path(args.sysroot).resolve() if args.sysroot else build.parent / "sysroot"
+    name = port_name()
+    exe = build / "medecomp"
+    if not exe.is_file():
+        sys.exit(f"нет {exe}: сначала cmake --build")
+    if not (sysroot / "cacert.pem").is_file():
+        sys.exit(f"нет {sysroot}/cacert.pem: ios/deps.sh")
+
+    out = Path(args.out) if args.out else build / f"{name.lower()}-ios-arm64-{args.version}-unsigned.ipa"
+    stage = build / "ios-app"
+    shutil.rmtree(stage, ignore_errors=True)
+    app = stage / "Payload" / f"{name}.app"
+    app.mkdir(parents=True)
+
+    shutil.copy2(exe, app / name)
+    resources(app, sysroot, build)
+
+    # Экран запуска и иконки
+    run("xcrun", "ibtool", "--compile", app / "LaunchScreen.storyboardc",
+        ROOT / "ios/LaunchScreen.storyboard", "--target-device", "iphone", "--target-device", "ipad",
+        "--minimum-deployment-target", MIN_OS, stdout=subprocess.DEVNULL)
+    assets = stage / "Assets.xcassets"
+    make_icons(ROOT / "port/branding/app-icon-512.png", assets)
+    partial = stage / "actool-info.plist"
+    run("xcrun", "actool", assets, "--compile", app, "--platform", "iphoneos",
+        "--minimum-deployment-target", MIN_OS, "--target-device", "iphone", "--target-device", "ipad",
+        "--app-icon", "AppIcon", "--output-partial-info-plist", partial, stdout=subprocess.DEVNULL)
+
+    # Info.plist: шаблон + цифры версии + ключи иконок из actool
+    version = args.version
+    digits = re.sub(r"[^0-9.]", "", version).strip(".")
+    template = string.Template((ROOT / "ios/Info.plist.in").read_text(encoding="utf-8"))
+    info = app / "Info.plist"
+    info.write_text(template.substitute(name=name, bundleid=BUNDLE_ID, version=version,
+                                        build=digits or str(int(time.time())), minos=MIN_OS),
+                    encoding="utf-8")
+    with open(info, "rb") as f:
+        data = plistlib.load(f)
+    with open(partial, "rb") as f:
+        data.update(plistlib.load(f))
+    with open(info, "wb") as f:
+        plistlib.dump(data, f)
+
+    # Ad-hoc подпись, чтобы Mach-O был валидным до переподписи в Sideloadly/AltStore
+    run("xcrun", "codesign", "--force", "--sign", "-", "--timestamp=none", app)
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.unlink(missing_ok=True)
+    run("zip", "-qry", out, "Payload", cwd=stage)
+    status = build / "gen/port-status.json"
+    if status.is_file():
+        shutil.copy2(status, out.parent / "port-status.json")
+    size = out.stat().st_size / 1e6
+    print(f"-> {out} ({size:.1f} МБ, не подписан)")
+
+
+if __name__ == "__main__":
+    main()

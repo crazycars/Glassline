@@ -168,8 +168,62 @@ function(medecomp_gns_android prefix done timestamp jobs)
     add_dependencies(medecomp_gns medecomp_gns_build)
 endfunction()
 
+function(medecomp_gns_ios prefix done timestamp jobs)
+    # OpenSSL уже собран статически в ios/deps.sh — берём его из sysroot порта.
+    # Всё остальное собирается в один архив: линковать его проще, чем перечень
+    # из трёх десятков библиотек abseil.
+    set(host ${MEDECOMP_EXT_DIR}/gns-host)
+    set(ios -DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT} -DCMAKE_OSX_ARCHITECTURES=arm64
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=${prefix} -DCMAKE_INSTALL_LIBDIR=lib
+            -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_FIND_ROOT_PATH=${prefix}
+            -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER} -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+            "-DCMAKE_C_FLAGS=${CMAKE_C_FLAGS}" "-DCMAKE_CXX_FLAGS=${CMAKE_CXX_FLAGS}")
+    if(EXISTS ${done})
+        add_custom_target(medecomp_gns_build)
+    else()
+        medecomp_gns_protobuf(medecomp_protoc_host ${host} "${timestamp}" ${jobs} ON
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cc -DCMAKE_CXX_COMPILER=c++
+            "-DCMAKE_CXX_FLAGS=${MEDECOMP_HOST_CXX_FLAGS}")
+        medecomp_gns_protobuf(medecomp_protobuf ${prefix} "${timestamp}" ${jobs} OFF ${ios})
+        ExternalProject_Add(medecomp_gns_build
+            DEPENDS medecomp_protoc_host medecomp_protobuf
+            URL https://github.com/ValveSoftware/GameNetworkingSockets/archive/refs/tags/v${MEDECOMP_GNS_VERSION}.tar.gz
+            URL_HASH SHA256=${MEDECOMP_GNS_SHA256}
+            ${timestamp}
+            PREFIX ${MEDECOMP_EXT_DIR}/gns-build/gns
+            CMAKE_ARGS ${ios}
+                -DProtobuf_DIR=${prefix}/lib/cmake/protobuf
+                -Dprotobuf_DIR=${prefix}/lib/cmake/protobuf
+                -DProtobuf_PROTOC_EXECUTABLE=${host}/bin/protoc
+                -DBUILD_SHARED_LIB=OFF
+                -DBUILD_STATIC_LIB=ON
+                -DProtobuf_USE_STATIC_LIBS=ON
+                -DUSE_CRYPTO=OpenSSL
+                -DOPENSSL_ROOT_DIR=${MEDECOMP_IOS_SYSROOT}
+                -DOPENSSL_USE_STATIC_LIBS=TRUE
+            INSTALL_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
+                COMMAND ${CMAKE_COMMAND} -E copy <SOURCE_DIR>/LICENSE ${prefix}/licenses/GameNetworkingSockets.txt
+                COMMAND sh -c "cd '${prefix}/lib' && libtool -static -o libmedecomp_gns_full.a
+                        libGameNetworkingSockets.a libprotobuf.a libutf8_range.a libutf8_validity.a libabsl_*.a"
+                COMMAND ${CMAKE_COMMAND} -E touch ${done})
+    endif()
+    set(out ${CMAKE_BINARY_DIR}/lib)
+    add_custom_target(medecomp_gns ALL
+        COMMAND ${CMAKE_COMMAND} -E make_directory ${out}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${prefix}/licenses/GameNetworkingSockets.txt
+                ${out}/GameNetworkingSockets-LICENSE.txt
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${prefix}/licenses/protobuf.txt ${out}/protobuf-LICENSE.txt
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${prefix}/licenses/abseil.txt ${out}/abseil-LICENSE.txt
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${prefix}/licenses/utf8_range.txt ${out}/utf8_range-LICENSE.txt
+        VERBATIM)
+    add_dependencies(medecomp_gns medecomp_gns_build)
+endfunction()
+
 function(medecomp_gns_bundle)
-    if(MEDECOMP_M32 OR NOT MEDECOMP_GNS_BUNDLE OR NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR WIN32 OR ANDROID))
+    if(MEDECOMP_M32 OR NOT MEDECOMP_GNS_BUNDLE
+       OR NOT (CMAKE_SYSTEM_NAME STREQUAL "Linux" OR WIN32 OR ANDROID OR MEDECOMP_IOS))
         return()
     endif()
     include(ExternalProject)
@@ -198,6 +252,10 @@ function(medecomp_gns_bundle)
     endif()
     if(ANDROID)
         medecomp_gns_android(${prefix} ${done} "${timestamp}" ${jobs})
+        return()
+    endif()
+    if(MEDECOMP_IOS)
+        medecomp_gns_ios(${prefix} ${done} "${timestamp}" ${jobs})
         return()
     endif()
     medecomp_nospace(cc ${CMAKE_C_COMPILER})
@@ -250,3 +308,12 @@ function(medecomp_gns_bundle)
     add_dependencies(medecomp_gns medecomp_gns_build)
 endfunction()
 medecomp_gns_bundle()
+if(MEDECOMP_IOS AND MEDECOMP_GNS_BUNDLE AND NOT MEDECOMP_M32)
+    # Вне функции: MEDECOMP_LINK_FLAGS/MEDECOMP_DEPENDS живут в области CMakeLists.txt
+    set(_gns_prefix ${MEDECOMP_GNS_PREFIX})
+    if(_gns_prefix MATCHES "[ \t]")
+        set(_gns_prefix ${MEDECOMP_EXT_DIR}/gns)
+    endif()
+    list(APPEND MEDECOMP_LINK_FLAGS -L${_gns_prefix}/lib -lmedecomp_gns_full)
+    list(APPEND MEDECOMP_DEPENDS medecomp_gns)
+endif()
