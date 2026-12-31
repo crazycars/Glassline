@@ -63,6 +63,19 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           case "$VERSION" in [0-9]*) ;; *) VERSION=$(git rev-parse --short HEAD) ;; esac
           ./build.sh ios "$VERSION"
+      - name: Link diagnostics (on failure)
+        # Откуда взялась та или иная -l в строке компоновки: строка целиком, --static-флаги каждого
+        # модуля pkg-config и кто из архивов ссылается на hvf_* (Apple HVF, см. ios/deps.sh)
+        if: failure()
+        run: |
+          tr ' ' '\n' < build/ios/port/CMakeFiles/medecomp.dir/link.txt 2> /dev/null | grep "^-l" | sort | uniq -c
+          export PKG_CONFIG_LIBDIR=$PWD/build/ios/sysroot/lib/pkgconfig:$PWD/build/ios/sysroot/share/pkgconfig
+          for m in sdl2 zlib fontconfig freetype2 cairo libcurl openal expat libpng; do
+            echo "== $m: $(pkg-config --static --libs $m 2>&1)"
+          done
+          echo "== hvf в .pc:"; grep -rn "hvf" build/ios/sysroot/lib/pkgconfig/ || echo "(нет)"
+          echo "== кто ссылается на hvf_*:"
+          for a in build/ios/sysroot/lib/*.a; do nm -u -A "$a" 2> /dev/null | grep -i "hvf" | head -5; done; true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: ios

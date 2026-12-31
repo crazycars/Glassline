@@ -52,8 +52,9 @@ macro(medecomp_pkg module)
         set(_static ${PKG_${_id}_STATIC_LDFLAGS})
         if(MEDECOMP_IOS)
             # OpenAL Soft вписывает atomic в Libs.private, когда тестовая сборка с -latomic проходит —
-            # при CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY линковки в тесте нет, а libatomic в SDK iOS нет
-            list(FILTER _static EXCLUDE REGEX "^-latomic$")
+            # при CMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY линковки в тесте нет, а libatomic в SDK iOS нет.
+            # libhvf — приватная библиотека Apple (FreeType 2.15 цепляет её сам, ios/deps.sh это гасит)
+            list(FILTER _static EXCLUDE REGEX "^-latomic$|^-lhvf$")
         endif()
         list(APPEND MEDECOMP_LINK_FLAGS ${_static})
     else()
