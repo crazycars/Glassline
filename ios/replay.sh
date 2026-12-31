@@ -30,7 +30,8 @@ if [ -f "$rec" ] && [ -f "$dir/CMakeCache.txt" ]; then
 			tr '\n' '\0' < "$old.same" | xargs -0 touch -h -t 200001010000
 		fi
 		# Менялись файлы системы сборки — у объектов могли измениться флаги или зависимости
-		for f in port/CMakeLists.txt port/cmake/ios.cmake build.sh tools/port_stubs.py ios/deps.sh \
+		# (build.sh сюда не входит: его -D уходят в CMake, а тот сам переписывает flags.make)
+		for f in port/CMakeLists.txt port/cmake/ios.cmake tools/port_stubs.py ios/deps.sh \
 				port/src/net/gns.cmake port/src/audio/ffmpeg.cmake port/src/*/layer.cmake; do
 			if [ "$(awk -F'\t' -v p="$f" '$2 == p' "$rec")" != "$(awk -F'\t' -v p="$f" '$2 == p' "$now")" ]; then
 				echo "replay: менялся $f — объекты пересобираются"
